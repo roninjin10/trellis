@@ -3,6 +3,8 @@
 import argparse, hashlib, json, math, os, sys
 from pathlib import Path
 
+from report import estimate_report
+
 UPSTREAM = Path(__file__).parents[1] / "vendor" / "arc-agi-3-benchmarking"
 sys.path.insert(0, str(UPSTREAM))
 from benchmarking.agent import BenchmarkingAgent
@@ -39,6 +41,15 @@ def main():
     swarm.agent_class = TrellisAgent
     scorecard = swarm.main()
     if scorecard:
-        Path("results/scorecard.json").write_text(scorecard.model_dump_json(indent=2)+"\n")
+        scorecard_payload = scorecard.model_dump(mode="json")
+        Path("results/scorecard.json").write_text(json.dumps(scorecard_payload, indent=2)+"\n")
+        report = estimate_report(scorecard_payload, len(games))
+        report["sampleSeed"] = args.seed
+        report["sampleManifest"] = "results/sample-manifest.json"
+        Path("results/report.json").write_text(json.dumps(report, indent=2)+"\n")
+        interval = report["observed95Interval"]
+        print(f"Estimated full-suite ARC-AGI-3 score: {report['estimatedFullSuiteScore']:.1%}")
+        if interval:
+            print(f"Observed 95% interval: [{interval[0]:.1%}, {interval[1]:.1%}]")
 
 if __name__ == "__main__": main()

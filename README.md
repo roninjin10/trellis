@@ -27,4 +27,8 @@ t-based interval for the bounded per-game RHAE scores.
 
 Raw manifests, official scorecard IDs, recordings, and reports go under
 `results/`; secrets and local databases are ignored.
+
+`results/report.json` reports the sample mean RHAE as the expected full-suite
+score plus an observed 95% t interval with finite-population correction. It
+also retains every per-game score, completed-level count, and action count.
 Trellis agent harnesses and optimization experiments for external benchmarks
