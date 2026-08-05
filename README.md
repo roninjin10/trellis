@@ -19,8 +19,9 @@ bun run arc:gateway
 uv run python arc3/run.py --sample-size 17 --seed smithers-trellis-v1
 ```
 
-`ARC_API_KEY` is required. Seventeen games are sampled without replacement from
-the 25-game public suite. Under the conservative p=0.5 finite-population
+The official SDK automatically issues an anonymous ARC key when `ARC_API_KEY`
+is omitted. Seventeen games are sampled without replacement from the 25-game
+public suite. Under the conservative p=0.5 finite-population
 normal approximation, that estimates a suite-level percentage within about
 15 percentage points at 95% confidence. The report also emits the observed
 t-based interval for the bounded per-game RHAE scores.

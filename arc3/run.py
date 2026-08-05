@@ -9,7 +9,8 @@ UPSTREAM = Path(__file__).parents[1] / "vendor" / "arc-agi-3-benchmarking"
 sys.path.insert(0, str(UPSTREAM))
 from benchmarking.agent import BenchmarkingAgent
 from benchmarking.swarm import Swarm
-from main import build_root_url, fetch_available_games
+from main import build_root_url
+from arc_agi import Arcade, OperationMode
 
 class TrellisAgent(BenchmarkingAgent):
     def _load_model_config(self):
@@ -22,21 +23,27 @@ class TrellisAgent(BenchmarkingAgent):
         )
 
 def sample(games, size, seed):
-    return sorted(games, key=lambda g: hashlib.sha256(f"{seed}\0{g}".encode()).hexdigest())[:size]
+    ranked = sorted(set(games), key=lambda g: hashlib.sha256(f"{seed}\0{g}".encode()).hexdigest())
+    return sorted(ranked[:size])
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--sample-size", type=int, default=int(os.getenv("TRELLIS_SAMPLE_SIZE", "17")))
     p.add_argument("--seed", default=os.getenv("TRELLIS_SAMPLE_SEED", "smithers-trellis-v1"))
+    p.add_argument("--dry-run", action="store_true", help="resolve and persist the sample without playing")
     args = p.parse_args()
     os.environ.setdefault("TRELLIS_GATEWAY_KEY", "local-trellis")
-    games = fetch_available_games(build_root_url())
-    if not games: raise SystemExit("No ARC games available; set a valid ARC_API_KEY")
+    arcade = Arcade(operation_mode=OperationMode.ONLINE)
+    games = [environment.game_id for environment in arcade.available_environments]
+    if not games: raise SystemExit("The official ARC SDK returned no public games")
     if not 1 <= args.sample_size <= len(games): raise SystemExit("sample size exceeds available games")
     selected = sample(games, args.sample_size, args.seed)
     Path("results").mkdir(exist_ok=True)
     manifest = {"suiteSize": len(games), "sampleSize": len(selected), "seed": args.seed, "games": selected, "officialCommit": "86d72170ce3155551712a9fafd290bab471d6eee"}
     Path("results/sample-manifest.json").write_text(json.dumps(manifest, indent=2)+"\n")
+    if args.dry_run:
+        print(json.dumps(manifest, indent=2))
+        return
     swarm = Swarm(build_root_url(), selected, tags=["smithers", "trellis", "fable-sol", f"seed:{args.seed}"], config="trellis-fable-sol")
     swarm.agent_class = TrellisAgent
     scorecard = swarm.main()
