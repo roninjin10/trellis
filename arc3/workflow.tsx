@@ -21,19 +21,35 @@ function actionText(value: unknown): string {
 }
 
 export default smithers((ctx) => {
-  const final = (ctx.outputs.dv2Final ?? []).at(-1);
+  const suffix = ctx.input.requestId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 10);
+  const fablePrefix = `a3f_${suffix}`;
+  const solPrefix = `a3s_${suffix}`;
+  const finals = ctx.outputs.dv2Final ?? [];
+  const fableFinal = finals.filter((row) => row.outcome.invocationKey.startsWith(`${fablePrefix}:root:`)).at(-1);
+  const solFinal = finals.filter((row) => row.outcome.invocationKey.startsWith(`${solPrefix}:root:`)).at(-1);
   return <Workflow name="trellis-arc-agi-3-turn">
     <Trellis
-      idPrefix={`arc3-${ctx.input.requestId}`}
+      idPrefix={fablePrefix}
       prompt={ctx.input.prompt}
       role="fable"
       work="synthesize"
-      instructions={'Choose exactly one valid next game action. Return strict JSON with one "actions" entry containing "action_type", plus integer x and y for complex actions. Use Sol to independently challenge the world model and action before settling.'}
+      instructions={'Develop the strongest world model you can and propose exactly one valid next action. Return strict JSON with one "actions" entry containing "action_type", plus integer x and y for complex actions.'}
       agents={{ sol, fable, terra: sol, luna: fable }}
       outputs={outputs}
       maxConcurrency={2}
-      limits={{ maxTotalAuthorTurns: 8, maxAuthorGenerations: 3, maxAuthorDepth: 2, maxNodesPerProgram: 8 }}
+      limits={{ maxTotalAuthorTurns: 6, maxAuthorGenerations: 3, maxAuthorDepth: 2, maxNodesPerProgram: 8 }}
     />
-    {final ? <Task id="arc-action" output={outputs.action}>{() => ({ content: actionText(final), rawFinal: JSON.stringify(final) })}</Task> : null}
+    {fableFinal ? <Trellis
+      idPrefix={solPrefix}
+      prompt={`${ctx.input.prompt}\n\nFable's completed proposal and evidence:\n${JSON.stringify(fableFinal)}`}
+      role="sol"
+      work="synthesize"
+      instructions={'Independently critique Fable’s world model and proposal, correct it when needed, and choose the single action that will actually execute. Return strict JSON with one "actions" entry containing "action_type", plus integer x and y for complex actions.'}
+      agents={{ sol, fable, terra: fable, luna: sol }}
+      outputs={outputs}
+      maxConcurrency={2}
+      limits={{ maxTotalAuthorTurns: 6, maxAuthorGenerations: 3, maxAuthorDepth: 2, maxNodesPerProgram: 8 }}
+    /> : null}
+    {solFinal ? <Task id="arc-action" output={outputs.action}>{() => ({ content: actionText(solFinal), rawFinal: JSON.stringify(solFinal) })}</Task> : null}
   </Workflow>;
 });

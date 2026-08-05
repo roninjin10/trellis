@@ -22,7 +22,7 @@ async function runTrellis(messages: unknown): Promise<string> {
     "The official evaluator executes only your final valid action.",
     JSON.stringify(messages),
   ].join("\n\n");
-  await exec(["up", "arc3/workflow.tsx", "--run-id", runId, "--max-concurrency", "2", "--input", JSON.stringify({ prompt, requestId }), "--no-report"]);
+  await exec(["up", "arc3/workflow.tsx", "--run-id", runId, "--max-concurrency", "2", "--input", JSON.stringify({ prompt, requestId }), "--no-report", "--no-post-failure"]);
   const raw = await exec(["output", runId, "arc-action", "--json"]);
   const row = JSON.parse(raw.slice(raw.indexOf("{")));
   return String(row.content ?? row.output?.content ?? "");
