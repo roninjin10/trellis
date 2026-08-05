@@ -1,0 +1,10 @@
+.env
+node_modules/
+.smithers/
+smithers.db*
+recordings/
+results/*.json
+!results/.gitkeep
+vendor/arc-agi-3-benchmarking/.venv/
+vendor/arc-agi-3-benchmarking/logs.log
+vendor/arc-agi-3-benchmarking/recordings/
