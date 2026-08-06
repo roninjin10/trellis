@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 
 const port = Number(process.env.PORT ?? 8787);
 const cli = process.env.SMITHERS_CLI ?? "smithers";
+const configuredMemoryMode = process.env.TRELLIS_MEMORY_MODE ?? "learn";
 
 function exec(args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -22,7 +23,10 @@ async function runTrellis(messages: unknown): Promise<string> {
     "The official evaluator executes only your final valid action.",
     JSON.stringify(messages),
   ].join("\n\n");
-  await exec(["up", "arc3/workflow.tsx", "--run-id", runId, "--max-concurrency", "2", "--input", JSON.stringify({ prompt, requestId }), "--no-report", "--no-post-failure"]);
+  const serialized = JSON.stringify(messages);
+  const gameId = serialized.match(/TRELLIS_GAME_ID:([a-zA-Z0-9_-]+)/)?.[1] ?? "unknown";
+  const memoryMode = configuredMemoryMode;
+  await exec(["up", "arc3/workflow.tsx", "--run-id", runId, "--max-concurrency", "2", "--input", JSON.stringify({ prompt, requestId, gameId, memoryMode }), "--no-report", "--no-post-failure"]);
   const raw = await exec(["output", runId, "arc-action", "--json"]);
   const row = JSON.parse(raw.slice(raw.indexOf("{")));
   return String(row.content ?? row.output?.content ?? "");
@@ -32,7 +36,7 @@ Bun.serve({
   port,
   async fetch(req) {
     const url = new URL(req.url);
-    if (url.pathname === "/health") return Response.json({ ok: true, models: ["trellis-fable-sol"] });
+    if (url.pathname === "/health") return Response.json({ ok: true, models: ["trellis-fable-sol"], memoryMode: configuredMemoryMode });
     if (url.pathname === "/v1/models") return Response.json({ object: "list", data: [{ id: "trellis-fable-sol", object: "model" }] });
     if (url.pathname !== "/v1/chat/completions" || req.method !== "POST") return new Response("not found", { status: 404 });
     try {

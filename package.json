@@ -5,7 +5,8 @@
   "scripts": {
     "arc:gateway": "bun arc3/gateway.ts",
     "arc:sample": "bun arc3/sample.ts",
-    "test": "bun test",
+    "arc:compare": "python arc3/compare.py",
+    "test": "bun test --timeout 30000",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

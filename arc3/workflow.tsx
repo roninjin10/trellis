@@ -1,8 +1,12 @@
 /** @jsxImportSource smthrs */
-import { ClaudeCodeAgent, CodexAgent, Task, Trellis, createSmithers, delegationV2Schemas } from "smthrs";
+import { ClaudeCodeAgent, CodexAgent, Task, createSmithers, delegationV2Schemas, renderMdx } from "smthrs";
 import { z } from "zod/v4";
+import { MemoryTrellis } from "../components/MemoryTrellis";
+import { MEMORY_MODES, arcMemoryPolicy } from "../memory/policy";
+import FablePrompt from "../prompts/arc3-fable.mdx";
+import SolPrompt from "../prompts/arc3-sol.mdx";
 
-const input = z.object({ prompt: z.string().min(1), requestId: z.string().min(1) });
+const input = z.object({ prompt: z.string().min(1), requestId: z.string().min(1), gameId: z.string().min(1), memoryMode: z.enum(MEMORY_MODES).default("learn") });
 const action = z.object({ content: z.string(), rawFinal: z.string() });
 const { Workflow, smithers, outputs } = createSmithers({ input, ...delegationV2Schemas, action });
 
@@ -27,28 +31,29 @@ export default smithers((ctx) => {
   const finals = ctx.outputs.dv2Final ?? [];
   const fableFinal = finals.filter((row) => row.outcome.invocationKey.startsWith(`${fablePrefix}:root:`)).at(-1);
   const solFinal = finals.filter((row) => row.outcome.invocationKey.startsWith(`${solPrefix}:root:`)).at(-1);
+  const memory = arcMemoryPolicy(ctx.input.gameId, ctx.input.memoryMode);
   return <Workflow name="trellis-arc-agi-3-turn">
-    <Trellis
+    <MemoryTrellis memory={memory}
       idPrefix={fablePrefix}
-      prompt={ctx.input.prompt}
+      prompt="Choose the strongest valid next ARC-AGI-3 action from the supplied game transcript."
       role="fable"
       work="synthesize"
-      instructions={'Develop the strongest world model you can and propose exactly one valid next action. Return strict JSON with one "actions" entry containing "action_type", plus integer x and y for complex actions.'}
+      instructions={renderMdx(FablePrompt, { transcript: ctx.input.prompt })}
       agents={{ sol, fable, terra: sol, luna: fable }}
       outputs={outputs}
       maxConcurrency={2}
-      limits={{ maxTotalAuthorTurns: 6, maxAuthorGenerations: 3, maxAuthorDepth: 2, maxNodesPerProgram: 8 }}
+      limits={{ maxTotalAuthorTurns: 6, maxAuthorGenerations: 3, maxAuthorDepth: 2, maxNodesPerProgram: 8, maxPromptBytes: 500_000, maxTotalPromptBytes: 1_000_000 }}
     />
-    {fableFinal ? <Trellis
+    {fableFinal ? <MemoryTrellis memory={memory}
       idPrefix={solPrefix}
-      prompt={`${ctx.input.prompt}\n\nFable's completed proposal and evidence:\n${JSON.stringify(fableFinal)}`}
+      prompt="Critique Fable and choose the strongest valid next ARC-AGI-3 action."
       role="sol"
       work="synthesize"
-      instructions={'Independently critique Fable’s world model and proposal, correct it when needed, and choose the single action that will actually execute. Return strict JSON with one "actions" entry containing "action_type", plus integer x and y for complex actions.'}
+      instructions={renderMdx(SolPrompt, { transcript: ctx.input.prompt, proposal: JSON.stringify(fableFinal) })}
       agents={{ sol, fable, terra: fable, luna: sol }}
       outputs={outputs}
       maxConcurrency={2}
-      limits={{ maxTotalAuthorTurns: 6, maxAuthorGenerations: 3, maxAuthorDepth: 2, maxNodesPerProgram: 8 }}
+      limits={{ maxTotalAuthorTurns: 6, maxAuthorGenerations: 3, maxAuthorDepth: 2, maxNodesPerProgram: 8, maxPromptBytes: 500_000, maxTotalPromptBytes: 1_000_000 }}
     /> : null}
     {solFinal ? <Task id="arc-action" output={outputs.action}>{() => ({ content: actionText(solFinal), rawFinal: JSON.stringify(solFinal) })}</Task> : null}
   </Workflow>;

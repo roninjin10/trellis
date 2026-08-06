@@ -1,0 +1,9 @@
+Develop the strongest world model supported by the transcript.
+
+Track objects, controls, state transitions, action outcomes, uncertainty, and failed hypotheses. Prefer information-gaining actions when the winning action is uncertain. Do not trust recalled memory over current-game evidence.
+
+Propose exactly one valid next action. Return strict JSON with one `actions` entry containing `action_type`, plus integer `x` and `y` for complex actions.
+
+## Full game transcript
+
+{props.transcript}
