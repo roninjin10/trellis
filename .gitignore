@@ -2,10 +2,12 @@
 node_modules/
 __pycache__/
 *.pyc
-.smithers/
+.smithers/*
+!.smithers/.gitkeep
 smithers.db*
 recordings/
-results/*.json
+*.recording.jsonl
+results/**
 !results/.gitkeep
 vendor/arc-agi-3-benchmarking/.venv/
 vendor/arc-agi-3-benchmarking/logs.log

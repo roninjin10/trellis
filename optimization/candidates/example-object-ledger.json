@@ -1,0 +1,6 @@
+{
+  "id": "example-object-ledger",
+  "hypothesis": "An explicit object and transition ledger reduces repeated unproductive actions.",
+  "fableAddendum": "Before choosing, maintain a compact ledger of each salient object, its last observed state, and the state transition caused by the previous action.",
+  "solAddendum": "Reject a proposal that repeats an action without explaining what new information or state change it can produce."
+}

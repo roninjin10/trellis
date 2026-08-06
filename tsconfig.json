@@ -10,5 +10,5 @@
     "noEmit": true,
     "types": ["bun"]
   },
-  "include": ["arc3/**/*.ts", "arc3/**/*.tsx", "components/**/*.tsx", "memory/**/*.ts", "mdx.d.ts"]
+  "include": ["arc3/**/*.ts", "arc3/**/*.tsx", "components/**/*.tsx", "memory/**/*.ts", "optimization/**/*.ts", "mdx.d.ts"]
 }
