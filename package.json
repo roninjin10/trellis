@@ -1,5 +1,6 @@
 {
   "name": "@smithersai/trellis",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -7,7 +8,11 @@
     "arc:sample": "bun arc3/sample.ts",
     "arc:compare": "python arc3/compare.py",
     "test": "bun test --timeout 30000",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun scripts/typecheck.ts",
+    "trellis": "bun cli.ts"
+  },
+  "exports": {
+    "./kit": "./kit/index.ts"
   },
   "dependencies": {
     "smthrs": "0.33.0",

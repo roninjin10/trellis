@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trellis v2 — Recursive Script-Authoring Hierarchy</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1a1d21; --muted: #5c6570; --line: #e2e6ea;
+    --card: #f6f8fa; --accent: #2563eb; --good: #15803d; --warn: #b45309;
+    --code-bg: #f0f2f5; --fable: #7c3aed; --opus: #2563eb; --sol: #0d9488;
+    --terra: #b45309; --luna: #64748b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115; --fg: #e6e9ec; --muted: #9aa4af; --line: #262b33;
+      --card: #171b21; --accent: #60a5fa; --good: #4ade80; --warn: #fbbf24;
+      --code-bg: #1c2128; --fable: #a78bfa; --opus: #60a5fa; --sol: #2dd4bf;
+      --terra: #fbbf24; --luna: #94a3b8;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 2.5rem 1.25rem 5rem; background: var(--bg); color: var(--fg);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 60rem; margin: 0 auto; }
+  h1 { font-size: 1.9rem; line-height: 1.25; margin: 0 0 .3rem; }
+  h2 { font-size: 1.35rem; margin: 2.8rem 0 .8rem; border-bottom: 1px solid var(--line); padding-bottom: .35rem; }
+  h3 { font-size: 1.08rem; margin: 1.8rem 0 .5rem; }
+  p, li { color: var(--fg); }
+  .sub { color: var(--muted); margin: 0 0 2rem; }
+  code { background: var(--code-bg); padding: .12em .35em; border-radius: 4px; font-size: .88em;
+         font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px;
+        padding: .9rem 1rem; overflow-x: auto; font-size: .82rem; line-height: 1.5; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .92rem; display: block; overflow-x: auto; }
+  th, td { border: 1px solid var(--line); padding: .5rem .7rem; text-align: left; vertical-align: top; }
+  th { background: var(--card); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.2rem; margin: 1rem 0; }
+  .decision { border-left: 4px solid var(--accent); }
+  .decision strong:first-child { color: var(--accent); }
+  .ladder { display: flex; flex-direction: column; gap: .4rem; margin: 1.2rem 0; }
+  .rung { display: flex; align-items: stretch; gap: .6rem; }
+  .role { flex: 0 0 7.5rem; border-radius: 8px; padding: .55rem .8rem; font-weight: 600; color: #fff; display: flex; align-items: center; justify-content: center; }
+  .role.fable { background: var(--fable); } .role.opus { background: var(--opus); }
+  .role.sol { background: var(--sol); } .role.terra { background: var(--terra); }
+  .role.luna { background: var(--luna); }
+  .duty { flex: 1; border: 1px dashed var(--line); border-radius: 8px; padding: .55rem .8rem; font-size: .9rem; background: var(--card); }
+  .arrow { text-align: center; color: var(--muted); font-size: .82rem; margin: -.1rem 0; }
+  .pill { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: .05rem .6rem; font-size: .78rem; color: var(--muted); margin-right: .3rem; }
+  .kicker { text-transform: uppercase; letter-spacing: .08em; font-size: .72rem; color: var(--accent); font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+  <span class="kicker">Design · August 5, 2026</span>
+  <h1>Trellis v2 — a recursive script-authoring hierarchy</h1>
+  <p class="sub">Combining Prime Agent's RLM + Continual Harness with Smithers' validated delegation, durable runs, and hindsight memory. Rewritten from scratch in <code>~/smithers/trellis</code>, upstreamed once proven.</p>
+
+  <h2>1 · What we learned from Prime Agent</h2>
+  <p>Prime Agent (Prime Intellect, MIT-licensed, built on <code>pi</code>) scored <strong>95.5% RHAE Best@1 on ARC-AGI-3 with Opus 5</strong> — above the 95.4% human-expert baseline, solving 183/183 levels at Best@3 — while using <em>fewer</em> tokens than native harnesses. Five ideas carry that result:</p>
+  <table>
+    <tr><th>Idea</th><th>Mechanism</th><th>Why it wins</th></tr>
+    <tr><td><strong>Programmatic tool calling</strong></td><td>One tool: a persistent IPython kernel. Files, shell, subagents, and context management are all code.</td><td>Runs functions <em>over</em> data instead of spending tokens reading data through tool results.</td></tr>
+    <tr><td><strong>Context as a variable</strong></td><td>Working state lives in kernel variables that survive turns and compaction; the transcript stays small.</td><td>Long sessions become a programming problem, not a context-window problem.</td></tr>
+    <tr><td><strong>Async subagent admission</strong></td><td><code>await rlm("task")</code> returns a handle at <em>admission</em>, never the answer. Results arrive via <code>agent_message</code> or files. Parent-scoped registry survives restarts.</td><td>Parents never block or bloat on child output; fan-out is cheap and recoverable.</td></tr>
+    <tr><td><strong>Continual Harness</strong></td><td>H = (prompt notes, memories, skills, subagent specs) as durable CRUD state. <code>/refine</code> applies the <em>smallest evidence-backed edit</em>; base prompt immutable; snapshots enable rollback.</td><td>The harness improves without destabilizing; every change is attributable and reversible.</td></tr>
+    <tr><td><strong>Autonomous mode + gates</strong></td><td>Bounded continuations (turns/tokens/wall-clock) with shell quality gates that must pass; failed gate output feeds back; unchanged workspace skips gate re-runs.</td><td>One long-lived session per task (this is how it ran ARC: one autonomous session <em>per game</em>, not a pipeline per action).</td></tr>
+  </table>
+  <p><strong>The ARC lesson that matters most for us:</strong> our current arc3 harness runs a four-agent workflow <em>per game action</em> — slow, quota-hungry, and it discards working state between actions. Prime Agent runs one persistent, self-managing session per game. Trellis v2 plans <em>per mission/episode</em>, and only the bottom of the ladder loops per action.</p>
+
+  <h2>2 · What we already have</h2>
+  <table>
+    <tr><th>Asset</th><th>Where</th><th>Keep?</th></tr>
+    <tr><td>Official ARC evaluator + OpenAI-compatible gateway, exact action caps, failure accounting, sampling stats</td><td><code>arc3/</code></td><td>Keep as-is; it is the scored authority.</td></tr>
+    <tr><td>Hindsight memory policy: bounded fail-open recall (2,048 tok), shared strategy bank + isolated per-game bank, baseline/recall/learn arms</td><td><code>memory/policy.ts</code></td><td>Keep; becomes the per-level memory fabric.</td></tr>
+    <tr><td>Paired promotion gate: n ≥ 17, lower 95% bound &gt; 0, ≤ 25% regressions; point estimates never promote</td><td><code>refinementEvidence()</code></td><td>Keep; it is the <code>--selfimprove</code> promotion authority.</td></tr>
+    <tr><td>Candidate ledger (id, hypothesis, per-role prompt addenda)</td><td><code>optimization/candidate.ts</code></td><td>Extend into the full harness-state ledger.</td></tr>
+    <tr><td>Smithers <code>&lt;Trellis&gt;</code> (delegation-v2): validated <code>agent|sequence|parallel</code> IR, author fuel, settlement bound to acceptance IDs + evidence, semantic identity, critical-execution policy</td><td><code>packages/components/…/delegation-v2</code></td><td>Reuse the <em>contracts</em> (validation, settlement, fuel); replace the topology.</td></tr>
+    <tr><td>Durable runs, retries, time travel, <code>smithers eval</code>/<code>optimize</code>, gateway UIs</td><td>Smithers core</td><td>Foundation for everything below.</td></tr>
+  </table>
+  <p>Gap analysis: Prime Agent has no durable multi-model control plane, no validated delegation contract, and no statistical promotion gate — its <code>/refine</code> trusts one trajectory review. Smithers Trellis has no strict role ladder, no script artifact (authors return IR, not runnable programs), no per-level eval attribution, and no self-improvement loop. Trellis v2 is the intersection fixup.</p>
+
+  <h2>3 · The ladder</h2>
+  <p>Fable is always at the top. Every non-implementation level <strong>authors a Smithers script</strong> — a real, validated artifact on disk — that delegates to the level directly below. Only Terra touches the workspace. Luna is a research lane any author can schedule.</p>
+  <div class="ladder">
+    <div class="rung"><div class="role fable">Fable</div><div class="duty"><strong>Mission planner.</strong> Receives the mission + pipeline-level hindsight. Authors one TrellisScript decomposing the mission into Opus-level objectives with acceptance criteria, budgets, and gates. Never implements.</div></div>
+    <div class="arrow">▼ authors script → child run</div>
+    <div class="rung"><div class="role opus">Opus</div><div class="duty"><strong>Domain orchestrator.</strong> One per objective. Authors a TrellisScript decomposing its objective into Sol-level workstreams. May schedule Luna research first.</div></div>
+    <div class="arrow">▼ authors script → child run</div>
+    <div class="rung"><div class="role sol">Sol</div><div class="duty"><strong>Technical lead.</strong> Authors the leaf TrellisScript: concrete Terra implementation goals, Luna lookups, deterministic gates (typecheck/test/build), and an independent review step. Settles Terra's claims against evidence.</div></div>
+    <div class="arrow">▼ authors script → child run</div>
+    <div class="rung"><div class="role terra">Terra</div><div class="duty"><strong>Sole implementer.</strong> Bounded goals with workspace write access. Returns <code>complete|blocked</code> + evidence (diffs, test output, artifacts). Cannot author graph structure — schema forbids it.</div></div>
+  </div>
+  <div class="rung" style="margin-top:.6rem"><div class="role luna">Luna</div><div class="duty"><strong>Research lane (any author level).</strong> Web/doc/repo search producing bounded evidence packets with sources. Read-only; results land in the authoring level's memory bank and script context.</div></div>
+
+  <h3>The visual lane: Kimi K3</h3>
+  <p>Every <code>&lt;Delegate&gt;</code> carries a <code>taskClass</code>. Classes <code>ui | 3d | tui | design</code> route to the visual lane instead of the general ladder — at Fable's level (whole visual objectives) or Opus's level (visual subtasks discovered inside a general objective):</p>
+  <div class="ladder">
+    <div class="rung"><div class="role" style="background:#d946ef">Kimi K3</div><div class="duty"><strong>Visual orchestrator</strong> (seats where Opus would sit). Authors TrellisScripts whose seats are Kimi K3 specialists per class: <code>ui</code>, <code>3d</code>, <code>tui</code>, <code>design</code>.</div></div>
+    <div class="arrow">▼ authors script → child run</div>
+    <div class="rung"><div class="role" style="background:#d946ef">Kimi K3</div><div class="duty"><strong>Visual specialists.</strong> Write-capable within the lane (the visual analogue of Terra). Return <code>complete|blocked</code> + evidence; no delegation surface.</div></div>
+  </div>
+  <p>Discipline is unchanged: visual claims settle through deterministic gates (typecheck, build, screenshot/TUI smoke tests) <em>plus</em> an independent non-Kimi reviewer (Sol rubric) — the lane never grades its own work. The lane gets its own memory banks (<code>lane-visual</code>, class-scoped), its own ledger rows, and its own <code>--selfimprove</code> improver. Seated via the registered <code>kimi</code> subscription in the Smithers agent registry.</p>
+
+  <h2>4 · The authored-script contract</h2>
+  <p>Fable, Opus, and Sol <strong>literally write Smithers workflow scripts</strong> — real <code>.tsx</code> files, validated and then launched as child runs. This keeps Prime Agent's core expressiveness (orchestration as <em>code</em>: branch on settled outputs, loop via continuation renders, transform data between nodes in TypeScript) inside Smithers' durable substrate. The safety boundary is a constrained component kit, not free-form access to <code>smthrs</code>:</p>
+<pre><code>/** @jsxImportSource smthrs */
+// Authored by Opus for mission "ui-dogfood" — validated, then `smithers up` as a child run.
+import { Ladder, Delegate, Research, Gate, Sequence, Parallel } from "trellis/kit";
+// trellis/kit is the ONLY legal import: it bakes in role agents, hindsight &lt;Memory&gt;
+// wrapping, settlement, and fuel accounting. Raw smthrs agents/tasks are lint errors.
+
+export default Ladder.script("opus", (ctx) =&gt; (
+  &lt;Sequence&gt;
+    &lt;Research id="prior-art" question="Run-tree panels in smthrs/gateway-ui" sources={["repo","docs"]} /&gt;
+    &lt;Parallel&gt;
+      &lt;Delegate id="run-tree" goal="Ship the live run-tree panel" acceptance={[/* … */]} budget={{ tokens: 200_000 }} /&gt;
+      &lt;Delegate id="ledger"   goal="Ship the score-ledger dashboard" acceptance={[/* … */]} /&gt;
+    &lt;/Parallel&gt;
+    {ctx.settled("run-tree", "ledger") ? &lt;Gate id="typecheck" command="pnpm typecheck" /&gt; : null}
+  &lt;/Sequence&gt;
+));
+</code></pre>
+  <p>Validation pipeline before any authored script launches: <strong>typecheck</strong> against the kit surface → <strong>sandboxed static render</strong> (graph extracted without executing tasks, <code>smithers graph</code>-style) → <strong>structural lint</strong> (kit-only imports, ladder direction, fuel within grant, no module-scope side effects) → one <strong>semantic-repair turn</strong> on rejection (delegation-v2 rule) → child run.</p>
+  <p>Kit + validator guarantees (this is where Smithers' delegation-v2 discipline survives):</p>
+  <ul>
+    <li><strong>Ladder is structural:</strong> <code>Ladder.script(role, …)</code> fixes the author level, and its <code>&lt;Delegate&gt;</code> only compiles the role one level down. Terra/Luna return-value schemas contain no delegation surface — workers cannot smuggle structure, and only authors receive script-writing prompts.</li>
+    <li><strong>Hindsight everywhere:</strong> every generated task is wrapped in <code>&lt;Memory&gt;</code> (the existing <code>MemoryTrellis</code> composite) with banks <code>mission-&lt;id&gt;</code>, <code>level-&lt;role&gt;</code>, and task-scoped tags. Recall bounded and fail-open; retention on-complete only in <code>learn</code> mode.</li>
+    <li><strong>Authority by construction:</strong> Terra tasks compile with a write-capable agent; Fable/Opus/Sol compile sandboxed read-only; Luna compiles with search tools only. No prompt-policy pretense (delegation-v2 Phase A's honest gap) — authority comes from the agent config the compiler selects.</li>
+    <li><strong>Fuel:</strong> author-turn fuel granted at the root splits immutably down the ladder per accepted script (delegation-v2 partitioning), so recursion cannot run away.</li>
+    <li><strong>Settlement:</strong> every child run's terminal claim is checked against the exact acceptance IDs, and each passed/failed criterion must cite a real evidence artifact. The parent receives a bounded, provenance-bearing evidence packet — never the child transcript.</li>
+    <li><strong>Async admission:</strong> launching a child run returns a run handle immediately (Prime Agent's admission rule); the parent's continuation is re-rendered when settled outputs appear. Corrections use Smithers signals (steer/follow-up) before re-authoring.</li>
+  </ul>
+
+  <h2>5 · Evals are the spine, not an afterthought</h2>
+  <p>Every settled node writes a row to a per-run <strong>score ledger</strong> (<code>results/ledger.jsonl</code>):</p>
+<pre><code>{ runId, missionId, level, nodeId, taskClass, candidateId,
+  score,            // settlement: acceptance pass-rate × gate results × reviewer rubric (0..1)
+  pipelineScore,    // filled at mission end: benchmark metric (RHAE, UI rubric, suite pass rate)
+  tokens, wallMs, exitReason }
+</code></pre>
+  <ul>
+    <li><strong>Per-level benchmark:</strong> a level's score distribution over its own settled tasks (did Sol's scripts settle cleanly? did Terra's gates pass first try?).</li>
+    <li><strong>Pipeline benchmark:</strong> the end metric of the mission (ARC RHAE from the official scorecard, UI-quality rubric, eval-suite pass rate) attributed back to every level that served it.</li>
+    <li><code>trellis eval &lt;suite.jsonl&gt;</code> wraps <code>smithers eval</code>: frozen manifests, seeds, and variants exactly like today's arc3 arms, so any change is measurable with the paired gate.</li>
+  </ul>
+
+  <h2>6 · <code>--selfimprove</code>: refinement with a statistics gate</h2>
+  <p>Prime Agent's <code>/refine</code> picks the smallest evidence-backed CRUD edit but trusts one trajectory. We keep the CRUD-edit shape and add our promotion statistics:</p>
+  <ol>
+    <li><strong>Observe.</strong> A benchmark run completes; the ledger holds per-level and pipeline scores.</li>
+    <li><strong>Propose.</strong> One <em>improver agent per level</em> (same model as that level, read-only) receives its level's rows, the pipeline result, and its level's hindsight bank. It proposes at most one candidate: a prompt addendum, a script-template patch, a memory-policy change, or a <em>fork</em> (structural change to its level's authoring contract). Candidates are CRUD entries in the harness ledger (<code>optimization/candidates/</code>), each with a hypothesis — base prompts stay immutable, Prime Agent-style.</li>
+    <li><strong>Sidecar.</strong> The same frozen manifest re-runs with the candidate active for that level only, in isolated memory banks (no contamination — today's <code>recall</code>-arm discipline).</li>
+    <li><strong>Promote or archive.</strong> <code>refinementEvidence()</code> compares paired scores: promote only on a positive lower-95 bound with ≤ 25% regressions; otherwise archive with its evidence. Every promotion is a recorded refinement event with rollback (snapshot before/after).</li>
+  </ol>
+  <p>Because candidates are per-level and sidecars are paired, an improver can only be credited for improving <em>its own level or below</em> — exactly the requested accountability.</p>
+
+  <h2>7 · Dogfood mission #1: Trellis builds the Trellis UI</h2>
+  <p>First real mission through the ladder: <em>“Build the live Trellis v2 UI.”</em> Fable plans and — because the objective is <code>taskClass: "ui"</code> — routes it down the <strong>Kimi K3 visual lane</strong>, exercising the specialist routing end to end on day one. The Kimi orchestrator splits the work (run tree / script viewer / ledger dashboards); Kimi specialists implement <code>.smithers/ui/trellis-v2.tsx</code> from <code>smthrs/gateway-ui</code> + <code>smthrs/ui</code> components over <code>smthrs/gateway-react</code> hooks, behind gates <code>pnpm typecheck</code>, build, and a UI smoke test; Sol settles against a quality rubric (component reuse, live updates, script + ledger visibility) as the independent non-Kimi reviewer. The UI must show: the ladder with per-level status, each authored script (accepted/rejected + repair), settlement evidence, fuel remaining, and ledger scores. Success is itself a ledger row — the first pipeline benchmark.</p>
+
+  <h2>8 · Then benchmarks</h2>
+  <ol>
+    <li><strong>ARC-AGI-3 restructured:</strong> Fable authors one script per <em>game</em> (not per action): Opus owns world-model strategy, Sol runs the per-action loop with Terra executing actions against the gateway, Luna disabled (no external info allowed for a fair run). Same official evaluator, same sampling, same arms.</li>
+    <li><strong>Coding suites:</strong> mission-shaped tasks through <code>trellis eval</code>, where per-level attribution matters most.</li>
+    <li><strong>Each run feeds <code>--selfimprove</code>;</strong> promoted candidates compound; forks that fail archive with evidence.</li>
+  </ol>
+
+  <h2>9 · Decisions taken (flag if you disagree)</h2>
+  <div class="card decision"><strong>D1 — Authors literally write Smithers scripts:</strong> real <code>.tsx</code> workflows composed solely from <code>trellis/kit</code>, which bakes in role agents, hindsight memory, settlement, and fuel. Validation = typecheck + sandboxed static graph extraction + structural lint, one repair turn, then a child run. Rationale: keeps Prime Agent's code-as-orchestration expressiveness (branches, loops, data transforms) while every script stays inspectable, diffable, and forkable by <code>--selfimprove</code>; execution authority still comes from kit agent configs, never from the authored code.</div>
+  <div class="card decision"><strong>D2 — Recursion via child runs</strong> (<code>smithers up</code> per accepted script) rather than inline mounting. Rationale: per-level run IDs give clean eval attribution and UI trees; admission-handle semantics come free; the lab stays independent of delegation-v2 internals until upstreaming.</div>
+  <div class="card decision"><strong>D3 — Authority by agent config, not prompt:</strong> only Terra compiles with write access; authors are read-only; Luna is search-only. Honest about the delegation-v2 Phase A gap instead of repeating it.</div>
+  <div class="card decision"><strong>D4 — Promotion only through the paired gate.</strong> No point-estimate promotions, ever — including UI-rubric missions. Prime Agent's single-trajectory <code>/refine</code> is the proposal mechanism, never the promotion mechanism.</div>
+  <div class="card decision"><strong>D5 — ARC plans per game, acts per loop.</strong> The four-agents-per-action pipeline is retired; the ladder plans once and the bottom loops. This is the single biggest expected cost/quality win.</div>
+  <div class="card decision"><strong>D6 — Task-class routing to specialist lanes.</strong> <code>taskClass ∈ {ui, 3d, tui, design}</code> routes to the Kimi K3 visual lane (Kimi orchestrator → Kimi specialists, write-capable in-lane) at the Fable or Opus level. Settlement independence is preserved: deterministic gates plus a non-Kimi (Sol) rubric review; lane-scoped memory, ledger attribution, and improver. The routing table is itself harness state — <code>--selfimprove</code> may propose adding or re-scoping lanes as candidates.</div>
+
+  <h2>10 · Roadmap</h2>
+  <table>
+    <tr><th>Phase</th><th>Deliverable</th></tr>
+    <tr><td>1. Core runtime</td><td><code>trellis/core</code>: TrellisScript schema + validator + compiler + settlement + fuel; ladder agents wired (Fable/Opus/Sol authors, Terra implementer, Luna researcher); hindsight wrapping; unit + graph-extraction tests.</td></tr>
+    <tr><td>2. Ledger + eval</td><td>Score ledger, <code>trellis eval</code>, per-level attribution; paired-gate tooling generalized from arc3.</td></tr>
+    <tr><td>3. Dogfood</td><td>Mission #1 builds the Trellis UI; rubric settlement; fix what the run exposes (in Smithers too — standing directive).</td></tr>
+    <tr><td>4. <code>--selfimprove</code></td><td>Per-level improvers, candidate CRUD ledger, sidecar runner, promotion/rollback events.</td></tr>
+    <tr><td>5. Benchmarks</td><td>ARC-AGI-3 per-game ladder; then coding suites; compounding candidates.</td></tr>
+    <tr><td>6. Upstream</td><td>Fold proven contracts into Smithers as delegation-v3 / Trellis Phase B; docs + <code>pnpm docs:llms</code>.</td></tr>
+  </table>
+
+  <p class="sub" style="margin-top:2.5rem">Sources: Prime Agent repo (<code>docs/rlm.md</code>, <code>docs/rlm-runtime.md</code>, <code>docs/long-running-agents.md</code>, <code>refinement.ts</code>, <code>harness.py</code>), primeintellect.ai blog; Smithers <code>docs/components/trellis.mdx</code>, <code>delegation-v2/README.md</code>; this repo's <code>arc3/</code>, <code>memory/</code>, <code>optimization/</code>.</p>
+</main>
+</body>
+</html>

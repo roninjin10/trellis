@@ -26,6 +26,32 @@ export function arcMemoryPolicy(gameId: string, mode: MemoryMode): TrellisMemory
   };
 }
 
+export const TRELLIS_LANES = ["general", "visual"] as const;
+export type TrellisLane = (typeof TRELLIS_LANES)[number];
+
+const sanitizeBank = (value: string) => value.replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 80) || "unknown";
+
+export function trellisMemoryPolicy(
+  missionId: string,
+  level: string,
+  lane: TrellisLane,
+  taskClass: string,
+  mode: MemoryMode,
+): TrellisMemoryPolicy {
+  const banks = [`mission-${sanitizeBank(missionId)}`, `level-${sanitizeBank(level)}`];
+  if (lane === "visual") banks.push("lane-visual");
+  return {
+    banks,
+    tags: ["source:run", "scope:main", `level:${level}`, `lane:${lane}`, `class:${taskClass}`],
+    recall: mode === "baseline" ? false : "auto",
+    budget: "mid",
+    maxTokens: 2_048,
+    primers: mode === "baseline" ? [] : [`level-${level}-contract`, `mission-${sanitizeBank(missionId)}-brief`],
+    retain: mode === "learn" ? "on-complete" : "off",
+    tools: mode === "learn",
+  };
+}
+
 export type PairedScore = { id: string; baseline: number; candidate: number };
 
 export function refinementEvidence(rows: PairedScore[], minimumCases = 17) {

@@ -9,6 +9,7 @@ recordings/
 *.recording.jsonl
 results/**
 !results/.gitkeep
+missions/
 vendor/arc-agi-3-benchmarking/.venv/
 vendor/arc-agi-3-benchmarking/logs.log
 vendor/arc-agi-3-benchmarking/recordings/

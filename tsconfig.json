@@ -8,7 +8,33 @@
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["bun"]
+    "types": [
+      "bun"
+    ],
+    "paths": {
+      "trellis/kit": [
+        "./kit/index.ts"
+      ]
+    }
   },
-  "include": ["arc3/**/*.ts", "arc3/**/*.tsx", "components/**/*.tsx", "memory/**/*.ts", "optimization/**/*.ts", "mdx.d.ts"]
+  "include": [
+    "arc3/**/*.ts",
+    "arc3/**/*.tsx",
+    "components/**/*.tsx",
+    "memory/**/*.ts",
+    "optimization/**/*.ts",
+    "kit/**/*.ts",
+    "kit/**/*.tsx",
+    "validator/**/*.ts",
+    "runtime/**/*.ts",
+    "types/**/*.d.ts",
+    "missions/**/*.tsx",
+    "cli.ts",
+    "mdx.d.ts"
+  ],
+  "exclude": [
+    "validator/fixtures",
+    "vendor",
+    "node_modules"
+  ]
 }
