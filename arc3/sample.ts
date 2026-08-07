@@ -9,6 +9,8 @@ export function deterministicSample(games: string[], size: number, seed: string)
 }
 
 export function worstCaseMargin95(sampleSize: number, populationSize: number): number {
+  // Design aid for bounded 0-1 rates only. ARC's official RHAE can exceed 1,
+  // so the scored report uses the observed sample variance instead.
   if (sampleSize >= populationSize) return 0;
   const fpc = Math.sqrt((populationSize - sampleSize) / (populationSize - 1));
   return 1.96 * 0.5 / Math.sqrt(sampleSize) * fpc;

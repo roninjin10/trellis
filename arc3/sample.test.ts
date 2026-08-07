@@ -8,6 +8,6 @@ test("samples deterministically without replacement", () => {
   expect(new Set(a).size).toBe(17);
 });
 
-test("17 of 25 has a worst-case margin below 15pp", () => {
+test("17 of 25 has a sub-15pp margin for a bounded 0-1 rate proxy", () => {
   expect(worstCaseMargin95(17, 25)).toBeLessThanOrEqual(0.15);
 });

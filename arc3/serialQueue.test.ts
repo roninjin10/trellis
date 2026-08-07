@@ -12,3 +12,12 @@ test("serializes concurrent official evaluator requests and survives failures", 
   await expect(last).resolves.toBe(3);
   expect(events).toEqual(["first:start", "first:end", "failed:start", "last:start"]);
 });
+
+test("bounds parallel benchmark turns", async () => {
+  const enqueue = createSerialQueue(2);
+  let active = 0, peak = 0;
+  await Promise.all(Array.from({ length: 10 }, () => enqueue(async () => {
+    active++; peak = Math.max(peak, active); await Bun.sleep(2); active--;
+  })));
+  expect(peak).toBe(2);
+});

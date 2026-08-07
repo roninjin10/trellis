@@ -42,7 +42,10 @@ def estimate_report(scorecard: dict[str, Any], population_size: int) -> dict[str
         fpc = math.sqrt((population_size - len(values)) / (population_size - 1))
         margin = critical * stdev(values) / math.sqrt(len(values)) * fpc
     lower = None if margin is None else max(0.0, estimate - margin)
-    upper = None if margin is None else min(1.0, estimate + margin)
+    # Official RHAE is an efficiency score, not a probability: solving a level
+    # in fewer actions than its baseline can produce values greater than 1.
+    # Keep the natural zero floor, but never clamp the upper interval to 1.
+    upper = None if margin is None else estimate + margin
     return {
         "benchmark": "ARC-AGI-3",
         "metric": "RHAE",

@@ -1,0 +1,19 @@
+Validate Sol's recommendation against the transcript and upstream evidence. Return the single action that should actually execute.
+
+Your `content` must be strict JSON with exactly one `actions` entry containing `action_type`, plus integer `x` and `y` only when required. Do not call tools or orchestrate other agents.
+
+## Transcript
+
+{props.transcript}
+
+## Fable
+
+{props.fable}
+
+## Opus
+
+{props.opus}
+
+## Sol review
+
+{props.sol}
