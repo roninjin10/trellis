@@ -2,6 +2,7 @@
   "name": "@smithersai/trellis",
   "version": "0.1.0",
   "private": true,
+  "engines": { "node": ">=26.15.1", "bun": ">=1.4.5" },
   "type": "module",
   "scripts": {
     "arc:gateway": "bun arc3/gateway.ts",
@@ -15,11 +16,11 @@
     "./kit": "./kit/index.ts"
   },
   "dependencies": {
-    "smthrs": "0.33.0",
-    "zod": "^4.0.0"
+    "smthrs": "0.35.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/bun": "latest",
-    "typescript": "^5.9.2"
+    "@types/bun": "1.4.5",
+    "typescript": "^7.1.2"
   }
 }
