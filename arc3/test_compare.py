@@ -18,3 +18,13 @@ def test_promotes_consistent_paired_gain():
     baseline = {str(i): 0.3 for i in range(20)}
     candidate = {str(i): 0.6 for i in range(20)}
     assert compare(report(baseline), report(candidate))["promote"] is True
+
+
+@pytest.mark.parametrize("regressions, promote", [(5, True), (6, False)])
+def test_promotion_regression_limit(regressions, promote):
+    baseline = {str(i): 0.5 for i in range(20)}
+    candidate = {str(i): (0.375 if i < regressions else 1.0) for i in range(20)}
+    result = compare(report(baseline), report(candidate))
+    assert result["lower95"] > 0
+    assert result["regressions"] == regressions
+    assert result["promote"] is promote
