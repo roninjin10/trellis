@@ -10,6 +10,20 @@ function flag(args: string[], name: string): string | undefined {
   return index >= 0 ? args[index + 1] : undefined;
 }
 
+export function parseFuel(args: string[]): number {
+  const index = args.indexOf("--fuel");
+  if (args.some((arg) => arg.startsWith("--fuel=")) || index !== args.lastIndexOf("--fuel")) {
+    throw new Error("use --fuel N once, where N is a positive safe integer");
+  }
+  if (index === -1) return 8;
+  const value = args[index + 1];
+  const fuel = Number(value);
+  if (!value || !/^\d+$/.test(value) || !Number.isSafeInteger(fuel) || fuel < 1) {
+    throw new Error("--fuel must be a positive safe integer");
+  }
+  return fuel;
+}
+
 async function main() {
   const argv = process.argv.slice(2);
   if (argv.includes("--version") || argv.includes("-v")) {
@@ -23,7 +37,9 @@ usage: trellis ledger [--mission <mission-id>]
 usage: trellis --version
 usage: trellis -v
 usage: trellis --help
-usage: trellis -h`);
+usage: trellis -h
+
+--fuel N accepts a positive safe integer (default 8).`);
     return;
   }
   const [command, ...args] = argv;
@@ -33,7 +49,7 @@ usage: trellis -h`);
     if (!script || !role || !(AUTHOR_ROLES as readonly string[]).includes(role)) {
       throw new Error(`usage: trellis validate <script.tsx> --role <${AUTHOR_ROLES.join("|")}> [--fuel N]`);
     }
-    const result = await validateScript(script, { role, fuelGrant: Number(flag(args, "fuel") ?? 8) });
+    const result = await validateScript(script, { role, fuelGrant: parseFuel(args) });
     for (const diagnostic of result.diagnostics) console.log(`[${diagnostic.stage}/${diagnostic.code}] ${diagnostic.message}`);
     console.log(result.ok ? "accepted" : `rejected (${result.diagnostics.length} diagnostic(s))`);
     process.exit(result.ok ? 0 : 1);
@@ -46,7 +62,7 @@ usage: trellis -h`);
     const result = await runMission({
       mission,
       memoryMode: mode as MemoryMode,
-      fuel: Number(flag(args, "fuel") ?? 8),
+      fuel: parseFuel(args),
       dryRun: args.includes("--dry-run"),
     });
     console.log(JSON.stringify(result, null, 2));
@@ -62,4 +78,4 @@ usage: trellis -h`);
   throw new Error("usage: trellis <validate|run|ledger|--version> ...");
 }
 
-await main();
+if (import.meta.main) await main();

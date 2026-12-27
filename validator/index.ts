@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import ts from "typescript";
 import { AUTHOR_ROLES, type AuthorRole } from "../kit/seats";
-import { lintGraph, type ExtractedGraph, type GraphDiagnostic } from "./graphLint";
-import { lintSource, type SourceDiagnostic } from "./sourceLint";
+import { lintGraph, type ExtractedGraph } from "./graphLint";
+import { lintSource } from "./sourceLint";
 
 export type Diagnostic = { stage: "typecheck" | "render" | "lint"; code: string; message: string };
 export type ValidationResult = { ok: boolean; diagnostics: Diagnostic[]; graph?: ExtractedGraph };
@@ -16,19 +17,35 @@ export type ValidateOptions = {
 
 const REPO_ROOT = join(import.meta.dir, "..");
 
+function typeError(diagnostic: ts.Diagnostic): Diagnostic {
+  const message = ts.formatDiagnostic(diagnostic, {
+    getCurrentDirectory: () => REPO_ROOT,
+    getCanonicalFileName: (name) => name,
+    getNewLine: () => "\n",
+  });
+  return { stage: "typecheck", code: "ts_error", message: message.trim().slice(0, 500) };
+}
+
 export async function defaultTypecheck(scriptPath: string): Promise<Diagnostic[]> {
-  const proc = Bun.spawn(["bunx", "tsc", "--noEmit"], { cwd: REPO_ROOT, stdout: "pipe", stderr: "pipe" });
-  const [stdout, stderr] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
-  await proc.exited;
-  return `${stdout}${stderr}`
-    .split("\n")
-    .filter((line) => line.includes(scriptPath))
-    .map((line) => ({ stage: "typecheck" as const, code: "ts_error", message: line.trim().slice(0, 500) }));
+  const configPath = join(REPO_ROOT, "tsconfig.json");
+  const config = ts.readConfigFile(configPath, ts.sys.readFile);
+  if (config.error) return [typeError(config.error)];
+  const project = ts.parseJsonConfigFileContent(config.config, ts.sys, REPO_ROOT, undefined, configPath);
+  if (project.errors.length) return project.errors.map(typeError);
+
+  // Authored scripts can live outside the project's include globs. Keep its
+  // ambient declarations, but only request diagnostics for the authored file.
+  const target = resolve(scriptPath);
+  const declarations = project.fileNames.filter((name) => name.endsWith(".d.ts"));
+  const program = ts.createProgram([target, ...declarations], project.options);
+  const source = program.getSourceFile(target);
+  if (!source) return [{ stage: "typecheck", code: "ts_error", message: `Cannot load script: ${target}` }];
+  return [...program.getSyntacticDiagnostics(source), ...program.getSemanticDiagnostics(source)].map(typeError);
 }
 
 export async function defaultExtract(scriptPath: string, fuelGrant: number) {
   const input = JSON.stringify({ missionId: "validation", goal: "static validation", memoryMode: "baseline", fuel: Math.max(1, fuelGrant) });
-  const proc = Bun.spawn(["bun", join(REPO_ROOT, "validator", "extract.ts"), scriptPath, input], { cwd: REPO_ROOT, stdout: "pipe", stderr: "pipe" });
+  const proc = Bun.spawn(["bun", join(REPO_ROOT, "validator", "extract.ts"), resolve(scriptPath), input], { cwd: REPO_ROOT, stdout: "pipe", stderr: "pipe" });
   const [stdout, stderr] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
   await proc.exited;
   try {

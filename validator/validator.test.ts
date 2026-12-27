@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { join } from "node:path";
+import { rmSync, writeFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import { lintGraph, type ExtractedGraph } from "./graphLint";
 import { lintSource } from "./sourceLint";
-import { validateScript } from "./index";
+import { defaultTypecheck, validateScript } from "./index";
 
 const fixtures = join(import.meta.dir, "fixtures");
 const noTypecheck = async () => [];
@@ -11,6 +12,23 @@ const validSource = `/** @jsxImportSource smthrs */
 import { Delegate, Ladder, Sequence } from "trellis/kit";
 export default Ladder.script("opus", () => (<Sequence><Delegate id="x" goal="g" acceptance={["done"]} /></Sequence>));
 `;
+
+test("typechecks a root script outside tsconfig includes by relative and absolute path", async () => {
+  const script = join(import.meta.dir, "..", `authored-${crypto.randomUUID()}.tsx`);
+  const paths = [relative(process.cwd(), script), script];
+  const source = `import type { ReactNode } from "react";\n${validSource}`;
+  try {
+    writeFileSync(script, source.replace('goal="g"', 'goal={42}'));
+    for (const path of paths) {
+      const errors = await defaultTypecheck(path);
+      expect(errors).toContainEqual({ stage: "typecheck", code: "ts_error", message: expect.stringContaining("TS2322") });
+    }
+    writeFileSync(script, source);
+    for (const path of paths) expect(await defaultTypecheck(path)).toEqual([]);
+  } finally {
+    rmSync(script, { force: true });
+  }
+}, 60_000);
 
 describe("source lint", () => {
   test("accepts a kit-only script", () => expect(lintSource(validSource, "opus")).toEqual([]));
