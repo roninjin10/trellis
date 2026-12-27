@@ -5,9 +5,24 @@ test("samples deterministically without replacement", () => {
   const games = Array.from({ length: 25 }, (_, i) => `g${i}`);
   const a = deterministicSample(games, 17, "seed");
   expect(a).toEqual(deterministicSample(games, 17, "seed"));
+  expect(a).toEqual(deterministicSample([...games].reverse(), 17, "seed"));
   expect(new Set(a).size).toBe(17);
+  expect(a.every((game) => games.includes(game))).toBe(true);
 });
 
 test("17 of 25 has a sub-15pp margin for a bounded 0-1 rate proxy", () => {
   expect(worstCaseMargin95(17, 25)).toBeLessThanOrEqual(0.15);
 });
+
+test("sampling every unique game returns a sorted manifest without mutating the input", () => {
+  const games = ["c", "a", "b", "a"];
+  expect(deterministicSample(games, 3, "seed")).toEqual(["a", "b", "c"]);
+  expect(games).toEqual(["c", "a", "b", "a"]);
+  expect(worstCaseMargin95(3, 3)).toBe(0);
+});
+
+for (const size of [0, -1, 1.5, NaN, Infinity, 4]) {
+  test(`rejects invalid sample size ${size}`, () => {
+    expect(() => deterministicSample(["a", "b", "c"], size, "seed")).toThrow("invalid sample size");
+  });
+}
