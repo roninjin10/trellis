@@ -3,9 +3,10 @@ import { describe, expect, test } from "bun:test";
 import { renderWorkflow } from "smthrs/testing";
 import { Delegate, Gate, Ladder, Parallel, Research, Sequence } from "./index";
 import { seatSpec } from "./seats";
-import { TRELLIS_META, type TrellisNodeMeta } from "./contract";
+import { LIMITS, TRELLIS_META, type TrellisNodeMeta } from "./contract";
 import { trellisMemoryPolicy } from "../memory/policy";
-import { readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runGateCommand } from "./gate";
 import { evidenceFileFor } from "./prompts";
@@ -173,6 +174,24 @@ describe("kit graph extraction", () => {
 });
 
 describe("gate evidence capture", () => {
+  test("bounds large command output without losing the failure status", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "trellis-gate-"));
+    const evidencePath = join(dir, "smoke.txt");
+    try {
+      const result = await runGateCommand({
+        id: "smoke",
+        command: `printf '%0${LIMITS.gateOutputChars + 1}d' 0; printf 'diagnostic\\n' >&2; exit 7`,
+        evidencePath,
+      });
+      expect(result).toMatchObject({ exitCode: 7, passed: false, captured: true });
+      expect(result.output.length).toBeGreaterThan(0);
+      expect(result.output.length).toBeLessThanOrEqual(LIMITS.gateOutputChars);
+      expect(readFileSync(evidencePath, "utf8")).toBe(`${result.output.trimEnd()}\nexit=7\n`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test("writes the bounded terminal output and exit code to the mission evidence path", async () => {
     const evidencePath = join(import.meta.dir, "..", "missions", "gate-capture-test", "evidence", "smoke.txt");
     try {
