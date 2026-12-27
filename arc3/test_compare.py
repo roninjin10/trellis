@@ -27,6 +27,21 @@ def test_promotes_consistent_paired_gain():
     assert compare(report(baseline), report(candidate))["promote"] is True
 
 
+def test_pairs_distinct_scores_by_game_id_when_candidate_rows_are_reversed():
+    baseline = {str(i): 0.25 + i / 128 for i in range(20)}
+    candidate = {game: score + (-0.125 if int(game) < 5 else 0.5) for game, score in baseline.items()}
+    candidate_report = report(candidate)
+    ordered = compare(report(baseline), candidate_report)
+    reversed_rows = compare(report(baseline), {"games": list(reversed(candidate_report["games"]))})
+    assert ordered["pairedGames"] == 20
+    assert ordered["meanDelta"] == 0.34375
+    assert ordered["lower95"] > 0
+    assert ordered["regressions"] == 5
+    assert ordered["promote"] is True
+    for field in ("pairedGames", "meanDelta", "lower95", "regressions", "promote"):
+        assert reversed_rows[field] == ordered[field]
+
+
 @pytest.mark.parametrize("regressions, promote", [(5, True), (6, False)])
 def test_promotion_regression_limit(regressions, promote):
     baseline = {str(i): 0.5 for i in range(20)}
