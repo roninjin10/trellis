@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { spawn } from "node:child_process";
+import { execCli } from "./execCli";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -17,15 +17,7 @@ const enqueuePlanningTurn = createSerialQueue(planningConcurrency);
 const enqueueActionTurn = createSerialQueue(actionConcurrency);
 const gamePlans = new Map<string, { fable: ReturnType<typeof reviewFromOutput>; opus: ReturnType<typeof reviewFromOutput> }>();
 
-function exec(args: string[]): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(cli, args, { cwd: process.cwd(), env: process.env, stdio: ["ignore", "pipe", "pipe"] });
-    let out = "", err = "";
-    child.stdout.on("data", (v) => out += v);
-    child.stderr.on("data", (v) => err += v);
-    child.on("close", (code) => code === 0 ? resolve(out) : reject(new Error(`${cli} ${args[0]} failed (${code}): ${err}`)));
-  });
-}
+const exec = (args: string[]) => execCli(cli, args);
 
 function gameIdFromMessages(messages: unknown): string {
   return JSON.stringify(messages).match(/TRELLIS_GAME_ID:([a-zA-Z0-9_-]+)/)?.[1] ?? "unknown";

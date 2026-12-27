@@ -8,6 +8,7 @@ import { trellisMemoryPolicy } from "../memory/policy";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { runGateCommand } from "./gate";
+import { evidenceFileFor } from "./prompts";
 
 const input = { missionId: "m-test", goal: "ship the thing", memoryMode: "learn" as const, fuel: 8 };
 
@@ -141,6 +142,33 @@ describe("kit graph extraction", () => {
     ));
     const frame = await renderWorkflow(script, { input });
     expect(frame.tasks.map((t) => t.nodeId)).not.toContain("g");
+  });
+
+  test("a delegate is settled only by its settlement row", async () => {
+    const script = Ladder.script("sol", (ctx) => (
+      <Sequence>
+        <Delegate id="a" goal="x" acceptance={["done"]} />
+        {ctx.settled("a") ? <Gate id="g" command="true" /> : null}
+      </Sequence>
+    ));
+    const probe = async (table: string, nodeId: string) => {
+      const frame = await renderWorkflow(script, { input, outputs: { [table]: [{ nodeId, iteration: 0 }] } });
+      return frame.tasks.some((t) => t.nodeId === "g");
+    };
+    expect(await probe("authorReturn", "a")).toBe(false);
+    expect(await probe("claim", "a")).toBe(false);
+    expect(await probe("settlement", "a__settle")).toBe(true);
+    expect(await probe("researchReturn", "a")).toBe(true);
+  });
+
+  test("evidence paths are scoped by run within a mission", async () => {
+    const script = Ladder.script("sol", () => <Delegate id="impl" goal="x" acceptance={["done"]} />);
+    for (const runId of ["run-a", "run-b"]) {
+      const frame = await renderWorkflow(script, { input, runId });
+      const path = evidenceFileFor(input.missionId, "X", runId);
+      expect(path).toBe(`missions/m-test/evidence/${runId}/X.txt`);
+      expect(task(frame, "impl").prompt).toContain(path);
+    }
   });
 });
 

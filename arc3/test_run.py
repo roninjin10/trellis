@@ -4,7 +4,10 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).parent))
+import run
 from run import ExitReason, assert_complete_run, build_manifest, configure_client_timeout, harden_swarm_startup, minimum_timeout_request, retry_network, select_games
 
 
@@ -76,6 +79,38 @@ def test_arc_transport_raises_short_explicit_timeouts():
     assert seen == [30]
 
 
+def gateway_health(monkeypatch, **health):
+    monkeypatch.setenv("TRELLIS_PLANNING_CONCURRENCY", "2")
+    monkeypatch.setenv("TRELLIS_ACTION_CONCURRENCY", "3")
+    health = {"planningConcurrency": 2, "actionConcurrency": 3, **health}
+    response = SimpleNamespace(raise_for_status=lambda: None, json=lambda: health)
+    monkeypatch.setattr(run.requests, "get", lambda *_args, **_kwargs: response)
+
+
+def test_matching_gateway_treatment_is_accepted(monkeypatch, tmp_path):
+    candidate = tmp_path / "candidate.json"
+    candidate.write_text(json.dumps({"id": "objects-v1"}))
+    monkeypatch.setenv("TRELLIS_CANDIDATE", str(candidate))
+    gateway_health(monkeypatch, memoryMode="recall", candidate="objects-v1")
+    run.assert_gateway_treatment("recall")
+
+
+@pytest.mark.parametrize("health", [
+    {"memoryMode": "learn", "candidate": "baseline"},
+    {"memoryMode": "recall", "candidate": "baseline", "actionConcurrency": 1},
+    {"memoryMode": "recall", "candidate": "objects-v1"},
+])
+def test_gateway_treatment_mismatch_aborts_before_play(monkeypatch, health):
+    monkeypatch.delenv("TRELLIS_CANDIDATE", raising=False)
+    monkeypatch.setenv("TRELLIS_GATEWAY_KEY", "test")
+    monkeypatch.setattr(run, "configure_arc_http_timeout", lambda: None)
+    monkeypatch.setattr(run, "Arcade", lambda **_kwargs: pytest.fail("evaluator started"))
+    monkeypatch.setattr(sys, "argv", ["run.py", "--variant", "recall"])
+    gateway_health(monkeypatch, **health)
+    with pytest.raises(RuntimeError, match="gateway treatment mismatch"):
+        run.main()
+
+
 def test_exact_batch_selection_preserves_the_frozen_order():
     assert select_games(["g1", "g2", "g3"], 17, "unused", "g3,g1") == ["g3", "g1"]
 
@@ -97,7 +132,7 @@ def test_manifest_records_the_scored_harness(monkeypatch):
     monkeypatch.setenv("TRELLIS_ACTION_CONCURRENCY", "4")
     manifest = build_manifest(["g1", "g2"], ["g2"], "frozen", "learn")
     assert manifest["harness"] == {
-        "version": "plan-once-split-queues-v1",
+        "version": "plan-once-split-queues-v2",
         "policy": "Fable and Opus plan once per game; Sol and Terra act on every turn",
         "maxActionsPerGame": 6,
         "planningConcurrency": 2,

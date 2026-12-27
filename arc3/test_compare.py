@@ -14,6 +14,13 @@ def test_rejects_noisy_point_improvement():
     candidate = {str(i): (0.7 if i % 2 else 0.4) for i in range(20)}
     assert compare(report(baseline), report(candidate))["promote"] is False
 
+def test_small_samples_use_the_t_critical_value():
+    baseline = {str(i): 0.125 for i in range(17)}
+    candidate = {**baseline, "0": 0.625, "1": 0.625, "2": 0.625, "3": 0.625, "4": 0.0}
+    result = compare(report(baseline), report(candidate))
+    assert result["lower95"] < 0
+    assert result["promote"] is False
+
 def test_promotes_consistent_paired_gain():
     baseline = {str(i): 0.3 for i in range(20)}
     candidate = {str(i): 0.6 for i in range(20)}

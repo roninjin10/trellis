@@ -50,7 +50,7 @@ export function Delegate(props: DelegateProps) {
       <Sequence label={`delegate:${props.id}`}>
         <Memory {...memory}>
           <Task id={props.id} output={kitOutputs.claim} agent={spec.agent} allowTools={spec.allowTools} outputSchema={claimSchema} meta={{ [TRELLIS_META]: seatMeta }}>
-            {workerSeatPrompt({ seat, missionId: scope.missionId, goal: props.goal, acceptance, budget })}
+            {workerSeatPrompt({ seat, missionId: scope.missionId, runId: scope.seed, goal: props.goal, acceptance, budget })}
           </Task>
         </Memory>
         <Task
@@ -166,7 +166,7 @@ export function Gate(props: GateProps) {
   const meta: TrellisNodeMeta = { kind: "gate", id: props.id, command: props.command, cwd: props.cwd };
   return (
     <Task id={props.id} output={kitOutputs.gateResult} noRetry meta={{ [TRELLIS_META]: meta }}>
-      {() => runGateCommand({ ...props, evidencePath: evidenceFileFor(scope.missionId, props.id) })}
+      {() => runGateCommand({ ...props, evidencePath: evidenceFileFor(scope.missionId, props.id, scope.seed) })}
     </Task>
   );
 }

@@ -13,6 +13,21 @@ test("serializes concurrent official evaluator requests and survives failures", 
   expect(events).toEqual(["first:start", "first:end", "failed:start", "last:start"]);
 });
 
+test("starts waiting work when any slot frees up", async () => {
+  const enqueue = createSerialQueue(2);
+  const events: string[] = [];
+  let releaseSlow = () => {};
+  const slow = enqueue(() => new Promise<void>((resolve) => { releaseSlow = resolve; }));
+  const fast = enqueue(async () => {});
+  const queued = enqueue(async () => { events.push("queued:start"); });
+  await fast;
+  await Promise.resolve();
+  const beforeRelease = [...events];
+  releaseSlow();
+  await Promise.all([slow, queued]);
+  expect(beforeRelease).toEqual(["queued:start"]);
+});
+
 test("bounds parallel benchmark turns", async () => {
   const enqueue = createSerialQueue(2);
   let active = 0, peak = 0;

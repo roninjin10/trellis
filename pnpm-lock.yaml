@@ -8,6 +8,12 @@ importers:
 
   .:
     dependencies:
+      '@smthrs/accounts':
+        specifier: 0.35.0
+        version: 0.35.0
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
       smthrs:
         specifier: 0.35.0
         version: 0.35.0(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(@electric-sql/pglite-age@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_hashids@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_ivm@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_textsearch@0.0.19(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_uuidv7@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pgtap@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pgvector@0.0.18(@electric-sql/pglite@0.5.17))(@modelcontextprotocol/sdk@1.32.3(@cfworker/json-schema@4.1.9)(zod@4.6.7))(@opentelemetry/semantic-conventions@1.45.0)(@shikijs/themes@4.6.1)(@tanstack/query-core@5.101.2)(bun-types@1.4.5)(esbuild@0.28.2)(immer@11.2.15)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.4)(react-dom@19.3.1(react@19.3.1))(react-is@19.3.1)(redux@5.0.1)(typescript@6.0.3)

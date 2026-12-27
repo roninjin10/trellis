@@ -16,6 +16,8 @@
     "./kit": "./kit/index.ts"
   },
   "dependencies": {
+    "@smthrs/accounts": "0.35.0",
+    "react": "19.3.1",
     "smthrs": "0.35.0",
     "zod": "^4.6.7"
   },

@@ -41,24 +41,25 @@ export function authorSeatPrompt(opts: {
   ].join("\n\n").slice(0, 16_000);
 }
 
-/** Where a worker captures command output so its citations point at something real. */
-export function evidenceDirFor(missionId: string): string {
-  return `missions/${missionId}/evidence`;
+/** Where a run captures citable command output. Child runs share a mission, so pass runId to keep them apart. */
+export function evidenceDirFor(missionId: string, runId?: string): string {
+  return `missions/${missionId}/evidence${runId ? `/${runId}` : ""}`;
 }
 
 /** The durable capture path written for a deterministic <Gate>. */
-export function evidenceFileFor(missionId: string, evidenceId: string): string {
-  return `${evidenceDirFor(missionId)}/${evidenceId}.txt`;
+export function evidenceFileFor(missionId: string, evidenceId: string, runId?: string): string {
+  return `${evidenceDirFor(missionId, runId)}/${evidenceId}.txt`;
 }
 
 export function workerSeatPrompt(opts: {
   seat: Seat;
   missionId: string;
+  runId?: string;
   goal: string;
   acceptance: readonly AcceptanceCriterion[];
   budget: Budget;
 }): string {
-  const dir = evidenceDirFor(opts.missionId);
+  const dir = evidenceDirFor(opts.missionId, opts.runId);
   return [
     `You are the ${opts.seat} seat of Trellis mission "${opts.missionId}" — the sole implementer for this goal.`,
     `Goal: ${opts.goal}`,

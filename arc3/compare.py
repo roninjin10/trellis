@@ -4,6 +4,12 @@ import argparse, json, math
 from pathlib import Path
 from statistics import mean, stdev
 
+if __package__:
+    from .report import t_critical_95
+else:
+    from report import t_critical_95
+
+
 def compare(baseline: dict, candidate: dict, minimum_games: int = 17) -> dict:
     left = {row["game"]: float(row["score"]) for row in baseline["games"]}
     right = {row["game"]: float(row["score"]) for row in candidate["games"]}
@@ -11,7 +17,7 @@ def compare(baseline: dict, candidate: dict, minimum_games: int = 17) -> dict:
     if set(left) != set(right): raise ValueError("variant reports must contain the identical game manifest")
     deltas = [right[game] - left[game] for game in games]
     delta = mean(deltas) if deltas else 0.0
-    lower = None if len(deltas) < 2 else delta - 1.96 * stdev(deltas) / math.sqrt(len(deltas))
+    lower = None if len(deltas) < 2 else delta - t_critical_95(len(deltas) - 1) * stdev(deltas) / math.sqrt(len(deltas))
     regressions = sum(value < 0 for value in deltas)
     promote = len(games) >= minimum_games and lower is not None and lower > 0 and regressions / len(games) <= 0.25
     return {"pairedGames": len(games), "meanDelta": delta, "lower95": lower, "regressions": regressions, "promote": promote,

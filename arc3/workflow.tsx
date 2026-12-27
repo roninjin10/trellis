@@ -23,12 +23,32 @@ const input = z.object({
 const action = z.object({ content: z.string(), rawFinal: z.string() });
 const { Workflow, smithers, outputs } = createSmithers({ input, review, action });
 
+/** The first embedded `{"actions": ...}` object, whatever its whitespace or surrounding text. */
+function structuredAction(text: string): string | undefined {
+  for (const match of text.matchAll(/\{\s*"actions"\s*:/g)) {
+    let depth = 1, quoted = false;
+    for (let i = match.index + match[0].length; i < text.length; i++) {
+      const c = text[i];
+      if (quoted && c === "\\") i++;
+      else if (c === '"') quoted = !quoted;
+      else if (!quoted && c === "{") depth++;
+      else if (!quoted && c === "}" && --depth === 0) {
+        const json = text.slice(match.index, i + 1);
+        try {
+          if (Array.isArray(JSON.parse(json).actions)) return json;
+        } catch { /* A later candidate may still be valid. */ }
+        break;
+      }
+    }
+  }
+  return undefined;
+}
+
 export function actionText(value: unknown): string {
   const text = JSON.stringify(value);
-  const structured = text.match(/\{\\?"actions\\?"[\s\S]*?\}\s*(?=\"|$)/)?.[0]?.replaceAll('\\"', '"');
-  if (structured) {
-    try { JSON.parse(structured); return structured; } catch { /* use fallback */ }
-  }
+  const raw = typeof value === "string" ? value : text;
+  const structured = structuredAction(raw) ?? structuredAction(raw.replaceAll('\\"', '"'));
+  if (structured) return structured;
   const legacy = text.match(/(?:RESET|ACTION\d+)(?:\s+\d+\s+\d+)?/gi)?.at(-1);
   if (!legacy) throw new Error("Trellis final did not contain a valid ARC action");
   return legacy.toUpperCase();
@@ -82,10 +102,10 @@ export default smithers((ctx) => {
       {`${renderMdx(FablePrompt, { transcript: prompt })}\n\nYou may use bounded Smithers scripts for additional analysis. Never modify the scored harness.\nCandidate addendum:\n${ctx.input.candidate.fableAddendum || "None."}`}
     </Task></Memory> : null}
     {fableFinal && !opusFinal ? <Memory {...memory}><Task id="opus-orchestrate" output={outputs.review} agent={opus}>
-      {`${renderMdx(OpusPrompt, { transcript: prompt, fable: JSON.stringify(fableFinal) })}\n\nCandidate addendum:\n${ctx.input.candidate.solAddendum || "None."}`}
+      {renderMdx(OpusPrompt, { transcript: prompt, fable: JSON.stringify(fableFinal) })}
     </Task></Memory> : null}
     {opusFinal ? <Memory {...memory}><Task id="sol-review" output={outputs.review} agent={sol} allowTools={[]}>
-      {renderMdx(SolReviewPrompt, { transcript: prompt, fable: JSON.stringify(fableFinal), opus: JSON.stringify(opusFinal) })}
+      {`${renderMdx(SolReviewPrompt, { transcript: prompt, fable: JSON.stringify(fableFinal), opus: JSON.stringify(opusFinal) })}\n\nCandidate addendum:\n${ctx.input.candidate.solAddendum || "None."}`}
     </Task></Memory> : null}
     {solReview ? <Memory {...memory}><Task id="terra-decision" output={outputs.action} agent={terra} allowTools={[]}>
       {renderMdx(TerraFinalPrompt, { transcript: prompt, fable: JSON.stringify(fableFinal), opus: JSON.stringify(opusFinal), sol: JSON.stringify(solReview) })}

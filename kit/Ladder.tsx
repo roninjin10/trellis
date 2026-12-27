@@ -40,12 +40,11 @@ export const kitOutputs = outputs;
 
 type OutputProbe = (table: unknown, key: { nodeId: string }) => unknown;
 
+/** Delegates settle only through their `__settle` row; research has no settlement step. */
 function settledProbe(ctx: Record<string, unknown>, id: string): boolean {
   const outputMaybe = ctx.outputMaybe as OutputProbe | undefined;
   if (typeof outputMaybe !== "function") return false;
   const targets: [unknown, string][] = [
-    [outputs.claim, id],
-    [outputs.authorReturn, id],
     [outputs.researchReturn, id],
     [outputs.settlement, `${id}__settle`],
   ];

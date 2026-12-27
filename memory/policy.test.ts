@@ -22,6 +22,15 @@ describe("refinement promotion gate", () => {
     const rows = Array.from({ length: 20 }, (_, i) => ({ id: String(i), baseline: 0.5, candidate: i % 2 ? 0.7 : 0.4 }));
     expect(refinementEvidence(rows).promote).toBeFalse();
   });
+  test("requires two observations to estimate variance even with a custom minimum", () => {
+    expect(refinementEvidence([{ id: "one", baseline: 0, candidate: 1 }], 1).promote).toBeFalse();
+  });
+  test("small samples use the t critical value", () => {
+    const candidates = [0.625, 0.625, 0.625, 0.625, 0, ...Array<number>(12).fill(0.125)];
+    const evidence = refinementEvidence(candidates.map((candidate, i) => ({ id: String(i), baseline: 0.125, candidate })));
+    expect(evidence.lower95).toBeLessThan(0);
+    expect(evidence.promote).toBeFalse();
+  });
   test("promotes consistent paired gains", () => {
     const rows = Array.from({ length: 20 }, (_, i) => ({ id: String(i), baseline: 0.4, candidate: 0.6 }));
     expect(refinementEvidence(rows).promote).toBeTrue();

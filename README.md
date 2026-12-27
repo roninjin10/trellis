@@ -59,6 +59,12 @@ at least 17 identical paired games, a positive lower 95% bound on RHAE delta,
 and regressions on no more than 25% of games. Point estimates never promote a
 prompt, primer, skill, or harness refinement.
 
+Before playing, the evaluator reads the gateway's `/health` and aborts when its
+memory mode, candidate ID or concurrency settings differ from the run's.
+Set the same `TRELLIS_CANDIDATE` file in both terminals and give each
+candidate a unique ID. Regenerate baselines for harness v2, which routes
+Sol's addendum to the reviewer even when the game plans are cached.
+
 Prompts live in `prompts/*.mdx`. Deterministic unit and Smithers graph-extraction
 tests cover policy isolation, prompt contracts, sampling, reports, and the
 promotion gate. The official evaluator remains the end-to-end authority.

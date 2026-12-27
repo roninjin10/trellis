@@ -113,15 +113,18 @@ def build_manifest(games, selected, seed, variant):
         "variant": variant,
         "games": selected,
         "officialCommit": "86d72170ce3155551712a9fafd290bab471d6eee",
-        "harness": {
-            "version": "plan-once-split-queues-v1",
-            "policy": "Fable and Opus plan once per game; Sol and Terra act on every turn",
-            "maxActionsPerGame": max(1, int(os.getenv("TRELLIS_MAX_ACTIONS", "8"))),
-            "planningConcurrency": max(1, int(os.getenv("TRELLIS_PLANNING_CONCURRENCY", "2"))),
-            "actionConcurrency": max(1, int(os.getenv("TRELLIS_ACTION_CONCURRENCY", os.getenv("TRELLIS_GATEWAY_CONCURRENCY", "3")))),
-            "candidate": os.getenv("TRELLIS_CANDIDATE", "baseline"),
-            "arcHttpTimeoutSeconds": float(os.getenv("TRELLIS_ARC_HTTP_TIMEOUT_SECONDS", "120")),
-        },
+        "harness": harness_settings(),
+    }
+
+def harness_settings():
+    return {
+        "version": "plan-once-split-queues-v2",
+        "policy": "Fable and Opus plan once per game; Sol and Terra act on every turn",
+        "maxActionsPerGame": max(1, int(os.getenv("TRELLIS_MAX_ACTIONS", "8"))),
+        "planningConcurrency": max(1, int(os.getenv("TRELLIS_PLANNING_CONCURRENCY", "2"))),
+        "actionConcurrency": max(1, int(os.getenv("TRELLIS_ACTION_CONCURRENCY", os.getenv("TRELLIS_GATEWAY_CONCURRENCY", "3")))),
+        "candidate": os.getenv("TRELLIS_CANDIDATE") or "baseline",
+        "arcHttpTimeoutSeconds": float(os.getenv("TRELLIS_ARC_HTTP_TIMEOUT_SECONDS", "120")),
     }
 
 def assert_complete_run(agents):
@@ -133,6 +136,22 @@ def assert_complete_run(agents):
     ]
     if failed:
         raise RuntimeError(f"ARC run contained infrastructure failures: {json.dumps(failed)}")
+
+def assert_gateway_treatment(variant):
+    """Abort unless the running gateway serves the treatment this run will record."""
+    base = os.getenv("TRELLIS_GATEWAY_URL", "http://127.0.0.1:8787/v1").rstrip("/")
+    candidate_path = os.getenv("TRELLIS_CANDIDATE")
+    candidate = json.loads(Path(candidate_path).read_text())["id"] if candidate_path else "baseline"
+    response = requests.get(f"{base.removesuffix('/v1')}/health", timeout=10)
+    response.raise_for_status()
+    health = response.json()
+    harness = harness_settings()
+    expected = {"memoryMode": variant, "candidate": candidate,
+                "planningConcurrency": harness["planningConcurrency"],
+                "actionConcurrency": harness["actionConcurrency"]}
+    actual = {key: health.get(key) for key in expected}
+    if actual != expected:
+        raise RuntimeError(f"gateway treatment mismatch: expected {json.dumps(expected)}, gateway serves {json.dumps(actual)}")
 
 def main():
     p = argparse.ArgumentParser()
@@ -148,6 +167,8 @@ def main():
     )
     args = p.parse_args()
     os.environ.setdefault("TRELLIS_GATEWAY_KEY", "local-trellis")
+    if not args.dry_run:
+        assert_gateway_treatment(args.variant)
     configure_arc_http_timeout()
     arcade = retry_network("ARC client initialization", lambda: Arcade(operation_mode=OperationMode.ONLINE))
     games = [environment.game_id for environment in arcade.available_environments]

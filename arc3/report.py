@@ -6,6 +6,18 @@ from statistics import mean, stdev
 from typing import Any
 
 
+# Two-sided 95% t critical values for df 1..30. Larger samples reuse df 30,
+# which is slightly conservative.
+T95 = [12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365,
+       2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131,
+       2.120, 2.110, 2.101, 2.093, 2.086, 2.080, 2.074, 2.069,
+       2.064, 2.060, 2.056, 2.052, 2.048, 2.045, 2.042]
+
+
+def t_critical_95(df: int) -> float:
+    return T95[min(df, 30) - 1]
+
+
 def game_scores(scorecard: dict[str, Any]) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for environment in scorecard.get("environments", []):
@@ -32,13 +44,7 @@ def estimate_report(scorecard: dict[str, Any], population_size: int) -> dict[str
     if len(values) == 1 or len(values) >= population_size:
         margin = 0.0 if len(values) >= population_size else None
     else:
-        # Two-sided 95% t critical values for df 1..30; 1.96 is conservative
-        # enough beyond 30 for this 25-game public suite.
-        t95 = [None, 12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365,
-               2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131,
-               2.120, 2.110, 2.101, 2.093, 2.086, 2.080, 2.074, 2.069,
-               2.064, 2.060, 2.056, 2.052, 2.048, 2.045, 2.042]
-        critical = t95[min(len(values) - 1, 30)]
+        critical = t_critical_95(len(values) - 1)
         fpc = math.sqrt((population_size - len(values)) / (population_size - 1))
         margin = critical * stdev(values) / math.sqrt(len(values)) * fpc
     lower = None if margin is None else max(0.0, estimate - margin)
