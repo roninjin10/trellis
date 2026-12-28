@@ -85,6 +85,8 @@ also retains every per-game score, completed-level count, and action count.
 
 ## Tested behavior
 
+For the game IDs `["a", "b", "c", "d", "e", "d"]`, a two-game sample with seed `seed` selects `["a", "e"]`. The seed `frozen` selects `["a", "c"]`. Repeated IDs do not add games to the population. Sampling every unique game gives a sampling margin of zero.
+
 A [sample](arc3/sample.test.ts) must contain at least one game. Its size cannot exceed the number of distinct game IDs. For example, the list `["a", "b", "a"]` supports a sample of two games. Asking for three raises `invalid sample size`.
 
 The [memory policy tests](memory/policy.test.ts) check that `baseline` disables both recall and retention, `recall` reads without saving, and `learn` enables retention on completion. The [fuel tests](runtime/fuel.test.ts) check that splitting a grant preserves the total across the parent and its children.
