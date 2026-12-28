@@ -1,8 +1,7 @@
 import { ClaudeCodeAgent, CodexAgent, OpenCodeAgent, type AgentLike } from "smthrs";
 import { seatFleet } from "./fleet";
-
-export const AUTHOR_ROLES = ["fable", "opus", "sol", "kimi"] as const;
-export type AuthorRole = (typeof AUTHOR_ROLES)[number];
+import type { AuthorRole } from "./contract";
+export { AUTHOR_ROLES, type AuthorRole } from "./contract";
 
 export const SEATS = ["fable", "opus", "sol", "terra", "luna", "kimi", "kimi-specialist"] as const;
 export type Seat = (typeof SEATS)[number];

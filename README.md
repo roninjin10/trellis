@@ -15,8 +15,8 @@ bun install --frozen-lockfile
 uv sync --project vendor/arc-agi-3-benchmarking
 cp .env.example .env
 bun run arc:gateway
-# another terminal
-uv run python arc3/run.py --sample-size 17 --seed smithers-trellis-v1
+# In a second terminal, also at the repository root
+uv run --project vendor/arc-agi-3-benchmarking python arc3/run.py --sample-size 17 --seed smithers-trellis-v1
 ```
 
 The official SDK automatically issues an anonymous ARC key when `ARC_API_KEY`
@@ -39,18 +39,28 @@ that recalled material is advisory and current-game evidence wins.
 
 Run the same frozen manifest in three arms. Restart the gateway with the shown
 mode before each arm so its health response records the active treatment.
+Run the gateway in one terminal and the evaluator in the other, both from
+the repository root.
 
 ```bash
 TRELLIS_MEMORY_MODE=baseline bun run arc:gateway
-uv run python arc3/run.py --variant baseline --sample-size 17 --seed smithers-trellis-v1
+uv run --project vendor/arc-agi-3-benchmarking python arc3/run.py --variant baseline --sample-size 17 --seed smithers-trellis-v1
 
 TRELLIS_MEMORY_MODE=recall bun run arc:gateway
-uv run python arc3/run.py --variant recall --sample-size 17 --seed smithers-trellis-v1
+uv run --project vendor/arc-agi-3-benchmarking python arc3/run.py --variant recall --sample-size 17 --seed smithers-trellis-v1
 
 TRELLIS_MEMORY_MODE=learn bun run arc:gateway
-uv run python arc3/run.py --variant learn --sample-size 17 --seed smithers-trellis-v1
+uv run --project vendor/arc-agi-3-benchmarking python arc3/run.py --variant learn --sample-size 17 --seed smithers-trellis-v1
+```
 
-python arc3/compare.py results/baseline/report.json results/learn/report.json
+Each scored run writes `results/<variant>/report.json`. With neither
+`--variant` nor `TRELLIS_MEMORY_MODE` set, the default is
+`results/learn/report.json`. Pass `--output-dir DIR` to `arc3/run.py` to
+write `DIR/report.json` instead. Use the corresponding paths when comparing
+two runs on the same games.
+
+```bash
+uv run --project vendor/arc-agi-3-benchmarking python arc3/compare.py results/baseline/report.json results/learn/report.json
 ```
 
 `baseline` cannot read or write memory; `recall` reads but cannot contaminate
@@ -69,10 +79,9 @@ Prompts live in `prompts/*.mdx`. Deterministic unit and Smithers graph-extractio
 tests cover policy isolation, prompt contracts, sampling, reports, and the
 promotion gate. The official evaluator remains the end-to-end authority.
 
-`results/report.json` reports the sample mean RHAE as the expected full-suite
+Each report gives the sample mean RHAE as the expected full-suite
 score plus an observed 95% t interval with finite-population correction. It
 also retains every per-game score, completed-level count, and action count.
-Trellis agent harnesses and optimization experiments for external benchmarks
 
 ## Tested behavior
 

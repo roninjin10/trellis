@@ -1,4 +1,6 @@
 export const TRELLIS_META = "trellis";
+export const AUTHOR_ROLES = ["fable", "opus", "sol", "kimi"] as const;
+export type AuthorRole = (typeof AUTHOR_ROLES)[number];
 
 export const LIMITS = {
   goalChars: 2_000,

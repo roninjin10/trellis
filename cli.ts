@@ -1,8 +1,5 @@
-import { readLedger, DEFAULT_LEDGER_PATH } from "./runtime/ledger";
-import { runMission } from "./runtime/author";
+import { AUTHOR_ROLES, type AuthorRole } from "./kit/contract";
 import { MEMORY_MODES, type MemoryMode } from "./memory/policy";
-import { AUTHOR_ROLES, type AuthorRole } from "./kit/seats";
-import { validateScript } from "./validator/index";
 import packageJson from "./package.json" with { type: "json" };
 
 function flag(args: string[], name: string): string | undefined {
@@ -24,15 +21,61 @@ export function parseFuel(args: string[]): number {
   return fuel;
 }
 
+const RUN_USAGE = 'usage: trellis run "<mission>" [--memory-mode learn|recall|baseline] [--fuel N] [--dry-run]';
+
+class RunUsageError extends Error {}
+
+function parseRun(args: string[]) {
+  const fuel = parseFuel(args);
+  let mission: string | undefined;
+  let memoryMode: MemoryMode | undefined;
+  let dryRun = false;
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index];
+    if (arg === "--fuel") {
+      index++; // parseFuel already validated this value and rejected duplicates.
+    } else if (arg === "--memory-mode") {
+      if (memoryMode !== undefined) throw new Error("use --memory-mode only once");
+      const value = args[++index];
+      if (!value || value.startsWith("-")) throw new Error("missing value for --memory-mode");
+      memoryMode = MEMORY_MODES.find((mode) => mode === value);
+      if (!memoryMode) throw new Error(`--memory-mode must be one of ${MEMORY_MODES.join("|")}`);
+    } else if (arg === "--dry-run") {
+      if (dryRun) throw new Error("use --dry-run only once");
+      dryRun = true;
+    } else if (arg.startsWith("-")) {
+      throw new Error(`unknown option ${arg}`);
+    } else if (mission !== undefined) {
+      throw new Error(`unexpected argument "${arg}". Quote the entire mission as one argument.`);
+    } else {
+      mission = arg;
+    }
+  }
+  if (!mission?.trim()) throw new Error("missing mission");
+  return { mission, memoryMode: memoryMode ?? "recall", fuel, dryRun };
+}
+
+export async function runCommand(args: string[], runMission?: typeof import("./runtime/author").runMission) {
+  let options;
+  try {
+    options = parseRun(args);
+  } catch (error) {
+    throw new RunUsageError(`${error instanceof Error ? error.message : error}\n${RUN_USAGE}`);
+  }
+  const run = runMission ?? (await import("./runtime/author")).runMission;
+  return run(options);
+}
+
 async function main() {
   const argv = process.argv.slice(2);
-  if (argv.includes("--version") || argv.includes("-v")) {
+  const allowInfo = argv[0] !== "run" || argv.length === 2;
+  if (allowInfo && (argv.includes("--version") || argv.includes("-v"))) {
     console.log(packageJson.version);
     return;
   }
-  if (argv.includes("--help") || argv.includes("-h")) {
+  if (allowInfo && (argv.includes("--help") || argv.includes("-h"))) {
     console.log(`usage: trellis validate <script.tsx> --role <${AUTHOR_ROLES.join("|")}> [--fuel N]
-usage: trellis run "<mission>" [--memory-mode learn|recall|baseline] [--fuel N] [--dry-run]
+${RUN_USAGE}
 usage: trellis ledger [--mission <mission-id>]
 usage: trellis --version
 usage: trellis -v
@@ -44,6 +87,7 @@ usage: trellis -h
   }
   const [command, ...args] = argv;
   if (command === "validate") {
+    const { validateScript } = await import("./validator/index");
     const script = args.find((arg) => !arg.startsWith("--") && args[args.indexOf(arg) - 1] !== "--role" && args[args.indexOf(arg) - 1] !== "--fuel");
     const role = flag(args, "role") as AuthorRole | undefined;
     if (!script || !role || !(AUTHOR_ROLES as readonly string[]).includes(role)) {
@@ -55,20 +99,12 @@ usage: trellis -h
     process.exit(result.ok ? 0 : 1);
   }
   if (command === "run") {
-    const mission = args.find((arg) => !arg.startsWith("--") && !["--memory-mode", "--fuel"].includes(args[args.indexOf(arg) - 1] ?? ""));
-    if (!mission) throw new Error('usage: trellis run "<mission>" [--memory-mode learn|recall|baseline] [--fuel N] [--dry-run]');
-    const mode = flag(args, "memory-mode") ?? "recall";
-    if (!(MEMORY_MODES as readonly string[]).includes(mode)) throw new Error(`--memory-mode must be one of ${MEMORY_MODES.join("|")}`);
-    const result = await runMission({
-      mission,
-      memoryMode: mode as MemoryMode,
-      fuel: parseFuel(args),
-      dryRun: args.includes("--dry-run"),
-    });
+    const result = await runCommand(args);
     console.log(JSON.stringify(result, null, 2));
     process.exit(result.ok ? 0 : 1);
   }
   if (command === "ledger") {
+    const { readLedger, DEFAULT_LEDGER_PATH } = await import("./runtime/ledger");
     const missionId = flag(args, "mission");
     const rows = readLedger(missionId ? { missionId } : undefined, DEFAULT_LEDGER_PATH);
     for (const row of rows) console.log(JSON.stringify(row));
@@ -78,4 +114,12 @@ usage: trellis -h
   throw new Error("usage: trellis <validate|run|ledger|--version> ...");
 }
 
-if (import.meta.main) await main();
+if (import.meta.main) {
+  try {
+    await main();
+  } catch (error) {
+    if (!(error instanceof RunUsageError)) throw error;
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+}

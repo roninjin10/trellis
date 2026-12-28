@@ -1,5 +1,5 @@
-import { expect, test } from "bun:test";
-import { parseFuel } from "./cli";
+import { expect, mock, test } from "bun:test";
+import { parseFuel, runCommand } from "./cli";
 import packageJson from "./package.json" with { type: "json" };
 
 for (const flag of ["--version", "-v"]) {
@@ -44,4 +44,33 @@ test("rejects missing, malformed, repeated and unsafe fuel values", () => {
   for (const value of ["--dry-run", "", "NaN", "Infinity", "1.5", "0", "-1", "9007199254740992"]) {
     expect(() => parseFuel(["--fuel", value])).toThrow("--fuel");
   }
+});
+
+test("invalid run arguments never start a mission", async () => {
+  const runMission = mock(async () => ({ ok: true as const, missionId: "test", scriptPath: "test.tsx" }));
+  for (const args of [
+    ["demo", "--dryrun"],
+    ["demo", "--dry-run=true"],
+    ["demo", "-x"],
+    ["demo", "--dry-run", "--dry-run"],
+    ["demo", "--memory-mode"],
+    ["demo", "--memory-mode", "--dry-run"],
+    ["demo", "--memory-mode", "invalid"],
+    ["demo", "--memory-mode", "learn", "--memory-mode", "recall"],
+    ["demo", "--fuel", "2", "--fuel", "3"],
+    ["demo", "--fuel", "1.5"],
+    ["demo", "extra"],
+    ["--dry-run"],
+  ]) {
+    await expect(runCommand(args, runMission)).rejects.toThrow("usage: trellis run");
+  }
+  expect(runMission).not.toHaveBeenCalled();
+});
+
+test("run forwards dry-run, memory mode and fuel after parsing one mission", async () => {
+  const runMission = mock(async () => ({ ok: true as const, missionId: "test", scriptPath: "test.tsx" }));
+  await runCommand(["demo", "--dry-run"], runMission);
+  expect(runMission).toHaveBeenCalledWith({ mission: "demo", dryRun: true, memoryMode: "recall", fuel: 8 });
+  await runCommand(["--memory-mode", "learn", "learn", "--fuel", "2"], runMission);
+  expect(runMission).toHaveBeenCalledWith({ mission: "learn", dryRun: false, memoryMode: "learn", fuel: 2 });
 });
