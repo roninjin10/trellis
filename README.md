@@ -87,3 +87,11 @@ bun test arc3/sample.test.ts arc3/workflow.test.tsx runtime/fuel.test.ts runtime
 ```
 
 If you change a linked test, update this page in the same change. [How Smithers checks the links](https://github.com/smithersai/action/blob/2c1ef951d3fdb397325333f7c3a26429e5a315af/docs/impact.md)
+
+## Offline promotion benchmark
+
+Run `bun run bench` to time the paired-score promotion decision alone. It
+checks the mean, confidence bound, regression count and decision on synthetic
+17-game and 25-game rounds. No gateway, model or game access is needed.
+Each JSON line gives nine warm batch timings and their median in microseconds
+per decision. Compare runs on the same machine and Bun version.
