@@ -1,0 +1,11 @@
+{
+  "README.md": [
+    "arc3/sample.test.ts",
+    "arc3/workflow.test.tsx",
+    "runtime/fuel.test.ts",
+    "runtime/settle.test.ts",
+    "memory/policy.test.ts",
+    "arc3/serialQueue.test.ts",
+    "optimization/candidate.test.ts"
+  ]
+}

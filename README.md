@@ -1,7 +1,7 @@
 # Trellis
 
 Standalone optimization lab for Smithers' `Trellis` component. The first
-target is ARC-AGI-3 using only Claude Fable 5 and GPT-5.6 Sol.
+target is ARC-AGI-3. The [turn workflow](arc3/workflow.test.tsx) starts with Fable, then asks Opus to review the plan. When both plans are cached, the next turn starts with Sol’s review. Terra makes the action decision.
 
 ## ARC-AGI-3
 
@@ -73,3 +73,17 @@ promotion gate. The official evaluator remains the end-to-end authority.
 score plus an observed 95% t interval with finite-population correction. It
 also retains every per-game score, completed-level count, and action count.
 Trellis agent harnesses and optimization experiments for external benchmarks
+
+## Tested behavior
+
+A [sample](arc3/sample.test.ts) must contain at least one game. Its size cannot exceed the number of distinct game IDs. For example, the list `["a", "b", "a"]` supports a sample of two games. Asking for three raises `invalid sample size`.
+
+The [memory policy tests](memory/policy.test.ts) check that `baseline` disables both recall and retention, `recall` reads without saving, and `learn` enables retention on completion. The [fuel tests](runtime/fuel.test.ts) check that splitting a grant preserves the total across the parent and its children.
+
+Run the linked tests from the repository root after installing dependencies.
+
+```sh
+bun test arc3/sample.test.ts arc3/workflow.test.tsx runtime/fuel.test.ts runtime/settle.test.ts memory/policy.test.ts arc3/serialQueue.test.ts optimization/candidate.test.ts
+```
+
+If you change a linked test, update this page in the same change. [How Smithers checks the links](https://github.com/smithersai/action/blob/2c1ef951d3fdb397325333f7c3a26429e5a315af/docs/impact.md)
