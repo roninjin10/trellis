@@ -20,11 +20,10 @@ uv run --project vendor/arc-agi-3-benchmarking python arc3/run.py --sample-size 
 ```
 
 The official SDK automatically issues an anonymous ARC key when `ARC_API_KEY`
-is omitted. Seventeen games are sampled without replacement from the 25-game
-public suite. Under the conservative p=0.5 finite-population
-normal approximation, that estimates a suite-level percentage within about
-15 percentage points at 95% confidence. The report also emits the observed
-t-based interval for the bounded per-game RHAE scores.
+is omitted. The example samples 17 distinct games without replacement.
+For a population of 25 games, the conservative p=0.5 approximation gives
+a margin of about 15 percentage points for a binary result. RHAE scores can
+exceed 1, so the report uses the observed scores for its t interval.
 
 Raw manifests, official scorecard IDs, recordings, and reports go under
 `results/`; secrets and local databases are ignored.
@@ -87,7 +86,14 @@ also retains every per-game score, completed-level count, and action count.
 
 For the game IDs `["a", "b", "c", "d", "e", "d"]`, a two-game sample with seed `seed` selects `["a", "e"]`. The seed `frozen` selects `["a", "c"]`. Repeated IDs do not add games to the population. Sampling every unique game gives a sampling margin of zero.
 
-A [sample](arc3/sample.test.ts) must contain at least one game. Its size cannot exceed the number of distinct game IDs. For example, the list `["a", "b", "a"]` supports a sample of two games. Asking for three raises `invalid sample size`.
+The [TypeScript sampler](arc3/sample.test.ts) and [Python runner](arc3/test_run.py)
+choose the same games for a given seed. Sample at least one game. For example,
+`["a", "b", "a"]` supports a sample of two games. Asking for three fails before
+the runner writes a manifest. Both the manifest and the score report use two
+as the population size.
+
+For an exact batch, pass a comma-separated list to `--games`. The runner
+keeps that order and rejects empty lists, duplicates and unknown game IDs.
 
 The [memory policy tests](memory/policy.test.ts) check that `baseline` disables both recall and retention, `recall` reads without saving, and `learn` enables retention on completion. The [fuel tests](runtime/fuel.test.ts) check that splitting a grant preserves the total across the parent and its children.
 
@@ -95,6 +101,7 @@ Run the linked tests from the repository root after installing dependencies.
 
 ```sh
 bun test arc3/sample.test.ts arc3/workflow.test.tsx runtime/fuel.test.ts runtime/settle.test.ts memory/policy.test.ts arc3/serialQueue.test.ts optimization/candidate.test.ts
+uv run --frozen --project vendor/arc-agi-3-benchmarking python -m pytest -q arc3
 ```
 
 If you change a linked test, update this page in the same change. [How Smithers checks the links](https://github.com/smithersai/action/blob/2c1ef951d3fdb397325333f7c3a26429e5a315af/docs/impact.md)

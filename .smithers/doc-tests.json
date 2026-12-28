@@ -1,6 +1,7 @@
 {
   "README.md": [
     "arc3/sample.test.ts",
+    "arc3/test_run.py",
     "arc3/workflow.test.tsx",
     "runtime/fuel.test.ts",
     "runtime/settle.test.ts",
