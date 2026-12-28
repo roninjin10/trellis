@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 
 export function deterministicSample(games: string[], size: number, seed: string): string[] {
-  if (!Number.isInteger(size) || size < 1 || size > games.length) throw new Error("invalid sample size");
-  return [...new Set(games)].map((game) => ({
+  const uniqueGames = new Set(games);
+  if (!Number.isInteger(size) || size < 1 || size > uniqueGames.size) throw new Error("invalid sample size");
+  return [...uniqueGames].map((game) => ({
     game,
     rank: createHash("sha256").update(`${seed}\0${game}`).digest("hex"),
   })).sort((a, b) => a.rank.localeCompare(b.rank)).slice(0, size).map(({ game }) => game).sort();

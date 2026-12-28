@@ -21,6 +21,10 @@ test("sampling every unique game returns a sorted manifest without mutating the 
   expect(worstCaseMargin95(3, 3)).toBe(0);
 });
 
+test("rejects a sample larger than the number of distinct game IDs", () => {
+  expect(() => deterministicSample(["a", "b", "a"], 3, "seed")).toThrow("invalid sample size");
+});
+
 for (const size of [0, -1, 1.5, NaN, Infinity, 4]) {
   test(`rejects invalid sample size ${size}`, () => {
     expect(() => deterministicSample(["a", "b", "c"], size, "seed")).toThrow("invalid sample size");
