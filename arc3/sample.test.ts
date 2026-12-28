@@ -10,6 +10,12 @@ test("samples deterministically without replacement", () => {
   expect(a.every((game) => games.includes(game))).toBe(true);
 });
 
+test("the same seed selects the same games as the Python runner even with repeated IDs", () => {
+  const games = ["a", "b", "c", "d", "e", "d"];
+  expect(deterministicSample(games, 2, "seed")).toEqual(["a", "e"]);
+  expect(deterministicSample(games, 2, "frozen")).toEqual(["a", "c"]);
+});
+
 test("17 of 25 has a sub-15pp margin for a bounded 0-1 rate proxy", () => {
   expect(worstCaseMargin95(17, 25)).toBeLessThanOrEqual(0.15);
 });
@@ -18,6 +24,9 @@ test("sampling every unique game returns a sorted manifest without mutating the 
   const games = ["c", "a", "b", "a"];
   expect(deterministicSample(games, 3, "seed")).toEqual(["a", "b", "c"]);
   expect(games).toEqual(["c", "a", "b", "a"]);
+});
+
+test("a census has no sampling margin", () => {
   expect(worstCaseMargin95(3, 3)).toBe(0);
 });
 

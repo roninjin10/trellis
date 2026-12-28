@@ -115,15 +115,81 @@ def test_exact_batch_selection_preserves_the_frozen_order():
     assert select_games(["g1", "g2", "g3"], 17, "unused", "g3,g1") == ["g3", "g1"]
 
 
-def test_report_manifest_snapshot_cannot_be_changed_by_a_later_run(tmp_path):
-    manifest = {"sampleSize": 17, "seed": "frozen", "games": ["g1", "g2"]}
-    report = {"sampleSeed": manifest["seed"], "manifest": manifest}
-    report_path = tmp_path / "report.json"
-    report_path.write_text(json.dumps(report))
+def test_seeded_sample_matches_typescript_with_repeated_ids():
+    games = ["a", "b", "c", "d", "e", "d"]
+    assert select_games(games, 2, "seed") == ["a", "e"]
+    assert select_games(games, 2, "frozen") == ["a", "c"]
 
-    manifest["seed"] = "later-run"
-    persisted = json.loads(report_path.read_text())
-    assert persisted["manifest"]["seed"] == "frozen"
+
+@pytest.mark.parametrize("size", [0, -1, 3])
+def test_sample_size_is_bounded_by_distinct_games(size):
+    with pytest.raises(ValueError, match="sample size exceeds available games"):
+        select_games(["g2", "g1", "g2"], size, "seed")
+
+
+@pytest.mark.parametrize(("requested", "message"), [
+    ("g1, g1", "duplicates"),
+    ("g1, g3", "unknown games: g3"),
+    ("", "at least one game"),
+    (", ", "at least one game"),
+])
+def test_invalid_exact_batch_is_rejected(requested, message):
+    with pytest.raises(ValueError, match=message):
+        select_games(["g1", "g2"], 2, "seed", requested)
+
+
+@pytest.fixture
+def duplicate_catalog(monkeypatch, tmp_path):
+    environments = [SimpleNamespace(game_id=game) for game in ("g2", "g1", "g2")]
+    monkeypatch.setattr(run, "Arcade", lambda **kwargs: SimpleNamespace(available_environments=environments))
+    monkeypatch.setattr(run, "configure_arc_http_timeout", lambda: None)
+    monkeypatch.setenv("TRELLIS_GATEWAY_KEY", "test")
+    monkeypatch.delenv("TRELLIS_CANDIDATE", raising=False)
+    output = tmp_path / "results"
+
+    def launch(size, seed, *flags):
+        monkeypatch.setattr(sys, "argv", [
+            "run.py", "--output-dir", str(output), "--sample-size", str(size), "--seed", seed, *flags,
+        ])
+        run.main()
+
+    return launch, output
+
+
+def test_oversized_sample_aborts_before_writing_a_manifest(duplicate_catalog):
+    launch, output = duplicate_catalog
+    with pytest.raises(SystemExit, match="sample size exceeds available games"):
+        launch(3, "frozen", "--dry-run")
+    assert not output.exists()
+
+
+def test_scored_report_keeps_the_distinct_population_and_original_manifest(duplicate_catalog, monkeypatch):
+    launch, output = duplicate_catalog
+    monkeypatch.setenv("TRELLIS_MEMORY_MODE", "learn")
+    gateway_health(monkeypatch, memoryMode="learn", candidate="baseline")
+    monkeypatch.setattr(run, "build_root_url", lambda: "http://localhost")
+
+    def make_swarm(_url, games, **kwargs):
+        assert games == ["g1", "g2"]
+        rows = [{"id": game, "runs": [{"score": score}]} for game, score in zip(games, (0.25, 0.75))]
+        scorecard = SimpleNamespace(model_dump=lambda **kwargs: {"environments": rows})
+        return SimpleNamespace(agents=[], main=lambda: scorecard)
+
+    monkeypatch.setattr(run, "Swarm", make_swarm)
+    monkeypatch.setattr(run, "harden_swarm_startup", lambda swarm: swarm)
+    launch(2, "frozen")
+    manifest_path = output / "sample-manifest.json"
+    original = json.loads(manifest_path.read_text())
+    assert original["games"] == ["g1", "g2"]
+    assert original["suiteSize"] == original["sampleSize"] == 2
+
+    launch(1, "later-run", "--dry-run")
+    assert json.loads(manifest_path.read_text())["seed"] == "later-run"
+    report = json.loads((output / "report.json").read_text())
+    assert report["manifest"] == original
+    assert report["sampleSeed"] == "frozen"
+    assert report["populationSize"] == report["sampleSize"] == 2
+    assert report["observed95Interval"] == [0.5, 0.5]
 
 
 def test_manifest_records_the_scored_harness(monkeypatch):

@@ -89,15 +89,18 @@ class TrellisAgent(BenchmarkingAgent):
         )
 
 def sample(games, size, seed):
-    ranked = sorted(set(games), key=lambda g: hashlib.sha256(f"{seed}\0{g}".encode()).hexdigest())
+    population = set(games)
+    if not 1 <= size <= len(population):
+        raise ValueError("sample size exceeds available games")
+    ranked = sorted(population, key=lambda g: hashlib.sha256(f"{seed}\0{g}".encode()).hexdigest())
     return sorted(ranked[:size])
 
 def select_games(games, size, seed, requested=None):
-    if not requested:
-        if not 1 <= size <= len(games):
-            raise ValueError("sample size exceeds available games")
+    if requested is None:
         return sample(games, size, seed)
     selected = [game.strip() for game in requested.split(",") if game.strip()]
+    if not selected:
+        raise ValueError("--games must include at least one game")
     if len(selected) != len(set(selected)):
         raise ValueError("--games contains duplicates")
     missing = sorted(set(selected) - set(games))
@@ -107,7 +110,7 @@ def select_games(games, size, seed, requested=None):
 
 def build_manifest(games, selected, seed, variant):
     return {
-        "suiteSize": len(games),
+        "suiteSize": len(set(games)),
         "sampleSize": len(selected),
         "seed": seed,
         "variant": variant,
@@ -195,7 +198,7 @@ def main():
     if scorecard:
         scorecard_payload = scorecard.model_dump(mode="json")
         (result_dir / "scorecard.json").write_text(json.dumps(scorecard_payload, indent=2)+"\n")
-        report = estimate_report(scorecard_payload, len(games))
+        report = estimate_report(scorecard_payload, manifest["suiteSize"])
         report["sampleSeed"] = args.seed
         report["variant"] = args.variant
         report["sampleManifest"] = str(result_dir / "sample-manifest.json")
