@@ -10,9 +10,22 @@ else:
     from report import t_critical_95
 
 
+def scores_by_game(report: dict, side: str) -> dict[str, float]:
+    scores = {}
+    for row in report["games"]:
+        game = row["game"]
+        if game in scores:
+            raise ValueError(f"duplicate game in {side}: {game}")
+        score = float(row["score"])
+        if not math.isfinite(score):
+            raise ValueError(f"nonfinite score in {side}: {game}")
+        scores[game] = score
+    return scores
+
+
 def compare(baseline: dict, candidate: dict, minimum_games: int = 17) -> dict:
-    left = {row["game"]: float(row["score"]) for row in baseline["games"]}
-    right = {row["game"]: float(row["score"]) for row in candidate["games"]}
+    left = scores_by_game(baseline, "baseline")
+    right = scores_by_game(candidate, "candidate")
     games = sorted(left.keys() & right.keys())
     if set(left) != set(right): raise ValueError("variant reports must contain the identical game manifest")
     deltas = [right[game] - left[game] for game in games]

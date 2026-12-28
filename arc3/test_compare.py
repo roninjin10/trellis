@@ -50,3 +50,17 @@ def test_promotion_regression_limit(regressions, promote):
     assert result["lower95"] > 0
     assert result["regressions"] == regressions
     assert result["promote"] is promote
+
+
+@pytest.mark.parametrize("side", ["baseline", "candidate"])
+def test_duplicate_game_cannot_replace_an_earlier_score(side):
+    reports = {name: report({"a": 0.2, "b": 0.5}) for name in ("baseline", "candidate")}
+    reports[side]["games"].append({"game": "a", "score": 1.0})
+    with pytest.raises(ValueError, match=f"duplicate game in {side}: a"):
+        compare(**reports)
+
+
+@pytest.mark.parametrize("score", [float("nan"), float("inf"), float("-inf")])
+def test_reject_nonfinite_scores_before_computing_deltas(score):
+    with pytest.raises(ValueError, match="nonfinite score in candidate: a"):
+        compare(report({"a": 0.25}), report({"a": score}))

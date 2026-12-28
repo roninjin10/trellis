@@ -26,3 +26,13 @@ def test_rejects_incomplete_coverage():
         assert "missing=['g2']" in str(error)
     else:
         raise AssertionError("incomplete batches must not produce a report")
+
+
+def test_rejects_a_manifest_that_weights_one_game_twice():
+    try:
+        merge_scorecards([{"environments": [environment("g1"), environment("g2", 1.0)]}],
+                         ["g1", "g2", "g2"])
+    except ValueError as error:
+        assert "duplicate game in manifest" in str(error)
+    else:
+        raise AssertionError("a game cannot receive double weight")

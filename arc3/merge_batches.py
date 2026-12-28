@@ -11,6 +11,9 @@ from report import estimate_report
 
 
 def merge_scorecards(payloads: list[dict], expected_games: list[str]) -> dict:
+    expected = set(expected_games)
+    if len(expected) != len(expected_games):
+        raise ValueError("duplicate game in manifest")
     by_game: dict[str, dict] = {}
     card_ids: list[str] = []
     for payload in payloads:
@@ -23,7 +26,7 @@ def merge_scorecards(payloads: list[dict], expected_games: list[str]) -> dict:
                 raise ValueError(f"duplicate scored game: {game_id}")
             by_game[game_id] = environment
     missing = [game for game in expected_games if game not in by_game]
-    extra = sorted(set(by_game) - set(expected_games))
+    extra = sorted(set(by_game) - expected)
     if missing or extra:
         raise ValueError(f"scorecard coverage mismatch: missing={missing}, extra={extra}")
     environments = [by_game[game] for game in expected_games]
